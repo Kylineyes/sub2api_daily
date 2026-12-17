@@ -2,6 +2,7 @@
 package main
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"log"
@@ -112,8 +113,29 @@ func main() {
 	} else if strings.HasPrefix(displayAddr, "0.0.0.0:") {
 		displayAddr = "127.0.0.1:" + strings.TrimPrefix(displayAddr, "0.0.0.0:")
 	}
+	var handler http.Handler = mux
+	if cfg.AuthEnabled() {
+		handler = basicAuth(mux, cfg.HTTPAuthUsername, cfg.HTTPAuthPassword)
+		log.Printf("已启用 HTTP 访问认证（用户名: %s）", cfg.HTTPAuthUsername)
+	}
+
 	log.Printf("看板服务启动: http://%s  (dir=%s)", displayAddr, *dir)
-	if err := http.ListenAndServe(*addr, mux); err != nil {
+	if err := http.ListenAndServe(*addr, handler); err != nil {
 		log.Fatalf("服务退出: %v", err)
 	}
+}
+
+// basicAuth 校验 HTTP Basic 凭据；未通过时返回 401 并提示浏览器弹出登录框。
+func basicAuth(next http.Handler, username, password string) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, pass, ok := r.BasicAuth()
+		if !ok ||
+			subtle.ConstantTimeCompare([]byte(user), []byte(username)) != 1 ||
+			subtle.ConstantTimeCompare([]byte(pass), []byte(password)) != 1 {
+			w.Header().Set("WWW-Authenticate", "Basic realm=\"sub2api-dashboard\"")
+			http.Error(w, "未授权访问", http.StatusUnauthorized)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

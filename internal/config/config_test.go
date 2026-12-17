@@ -29,3 +29,20 @@ func TestIsWhitelistedEmailSuffix(t *testing.T) {
 		t.Fatal("无 @ 的地址不应命中白名单")
 	}
 }
+
+// TestAuthDefaultsAndEnabled 覆盖 HTTP 访问认证的默认用户名与启用判定。
+func TestAuthDefaultsAndEnabled(t *testing.T) {
+	c := &Config{HTTPAuthPassword: "secret"}
+	c.applyDefaults()
+	if c.HTTPAuthUsername != "admin" {
+		t.Fatalf("配置密码后用户名应默认 admin，实际为 %q", c.HTTPAuthUsername)
+	}
+	if !c.AuthEnabled() {
+		t.Fatal("配置密码后应启用访问认证")
+	}
+	noPass := &Config{}
+	noPass.applyDefaults()
+	if noPass.AuthEnabled() {
+		t.Fatal("未配置密码时不应启用访问认证")
+	}
+}

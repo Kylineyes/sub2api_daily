@@ -64,6 +64,8 @@
 
 均返回 `{code,message,data}`。数据源为管理端 `/admin/users`、`/admin/usage`、`/admin/usage/stats`、`/admin/redeem-codes` 等，字段定义见 `docs/SUB2API_API.md`。前提：`config.yaml` 的 `account` 为管理员登录邮箱。
 
+访问认证：`config.yaml` 的 `http_auth_password` 非空即对页面与全部接口启用 HTTP Basic 认证（用户名 `http_auth_username`，默认 `admin`）；留空则不启用。
+
 ## 7. 设计令牌（theme.css 的 :root）
 
 | 类别 | 令牌 |

@@ -31,6 +31,8 @@ go run ./cmd/dashboard --config config.yaml --dir dashboard
 # 默认访问 http://127.0.0.1:8088/
 ```
 
+若 `config.yaml` 配置了 `http_auth_password`，页面与接口需 HTTP Basic 认证（用户名 `http_auth_username`，默认 `admin`；密码留空则不加认证）。
+
 原始数据爬取：
 
 ```powershell

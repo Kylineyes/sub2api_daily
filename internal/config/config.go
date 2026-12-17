@@ -28,6 +28,10 @@ type Config struct {
 	HTTPTimeoutSeconds int `yaml:"http_timeout_seconds"`
 	// PageSize 分页大小，默认 100，最大 1000
 	PageSize int `yaml:"page_size"`
+	// HTTPAuthUsername HTTP 访问认证用户名；仅在 HTTPAuthPassword 非空时生效，留空默认 admin
+	HTTPAuthUsername string `yaml:"http_auth_username"`
+	// HTTPAuthPassword HTTP 访问认证密码；留空表示不启用访问认证
+	HTTPAuthPassword string `yaml:"http_auth_password"`
 }
 
 // applyDefaults 填充可选配置的默认值并做基础归一化。
@@ -43,6 +47,10 @@ func (c *Config) applyDefaults() {
 	}
 	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	c.Account = strings.TrimSpace(c.Account)
+	c.HTTPAuthUsername = strings.TrimSpace(c.HTTPAuthUsername)
+	if c.HTTPAuthPassword != "" && c.HTTPAuthUsername == "" {
+		c.HTTPAuthUsername = "admin"
+	}
 }
 
 // Validate 校验必填项。
@@ -77,6 +85,11 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 	return &c, nil
+}
+
+// AuthEnabled 是否启用 HTTP 访问认证（以密码是否配置为准）。
+func (c *Config) AuthEnabled() bool {
+	return c.HTTPAuthPassword != ""
 }
 
 // IsBlacklisted 判断用户是否命中黑名单（支持用户 ID 或邮箱，邮箱忽略大小写）。

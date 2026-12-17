@@ -33,3 +33,7 @@ http_timeout_seconds: 30
 
 # 可选：分页大小，默认 100，最大 1000
 page_size: 100
+
+# 看板服务的 HTTP 访问认证（Basic Auth）；密码留空表示不启用访问认证
+http_auth_username: "admin"
+http_auth_password: "change-me"
