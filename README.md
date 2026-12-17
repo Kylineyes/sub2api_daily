@@ -9,10 +9,11 @@
 - 原始数据爬取：按日期拉取用户、用量明细、兑换码、充值订单等原始数据。
 - 可视化看板：用户变更、金额变更、当天消费 Top、当天额度请求趋势。
 - 支持黑名单剔除、日期切换、整页导出 PNG。
+- 支持 HTTP Basic 访问认证（在 `config.yaml` 配置密码即启用）。
 
 ## 技术栈
 
-- 语言：Go（单二进制服务）
+- 语言：Go（HTTP 服务 + 静态前端资源）
 - 配置：YAML
 - 看板：静态 HTML/CSS/JS，本地 Chart.js 与 html2canvas
 
@@ -53,5 +54,8 @@ sub2api_daily/
   internal/dashboard/ # 看板数据聚合
   dashboard/          # 看板前端（HTML/CSS/JS、本地 Chart.js/html2canvas）
   docs/               # 接口文档
+  .github/workflows/  # GitHub Actions：打 v* tag 发布 linux/windows amd64 产物
+  AGENTS.md           # 工程实施规范
+  HANDOFF.md          # 交接文档
   go.mod / go.sum
 ```
