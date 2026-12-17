@@ -1,0 +1,28 @@
+# sub2api 中转站爬取配置示例
+# 复制为 config.yaml 并填写真实信息；config.yaml 已被 .gitignore 忽略，不会提交。
+
+# 目标站点基础地址（不含末尾斜杠）
+base_url: "https://example.com"
+
+# 管理员登录邮箱（登录接口要求邮箱格式）
+account: "admin@example.com"
+
+# 管理员登录密码
+password: "change-me"
+
+# HTTP 代理地址，留空表示不使用代理
+# 支持 http://user:pass@host:port 或 socks5://host:port
+proxy: ""
+
+# 黑名单用户列表（用户 ID 或邮箱），这些用户不纳入后续日报计费统计
+# 示例：
+# blacklist_users:
+#   - "1001"
+#   - "blocked@example.com"
+blacklist_users: []
+
+# 可选：HTTP 请求超时（秒），默认 30
+http_timeout_seconds: 30
+
+# 可选：分页大小，默认 100，最大 1000
+page_size: 100

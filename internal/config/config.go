@@ -1,0 +1,92 @@
+// Package config 提供基于 YAML 的运行配置加载。
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+
+	"gopkg.in/yaml.v3"
+)
+
+// Config 是本项目的运行配置，来源于 --config 指定的 YAML 文件。
+type Config struct {
+	// BaseURL 目标站点基础地址，例如 https://example.com
+	BaseURL string `yaml:"base_url"`
+	// Account 管理员登录邮箱（登录接口要求邮箱格式）
+	Account string `yaml:"account"`
+	// Password 管理员登录密码
+	Password string `yaml:"password"`
+	// Proxy HTTP 代理地址，留空表示不使用代理
+	Proxy string `yaml:"proxy"`
+	// BlacklistUsers 黑名单用户（用户 ID 或邮箱），不纳入日报计费统计
+	BlacklistUsers []string `yaml:"blacklist_users"`
+	// HTTPTimeoutSeconds HTTP 请求超时（秒），默认 30
+	HTTPTimeoutSeconds int `yaml:"http_timeout_seconds"`
+	// PageSize 分页大小，默认 100，最大 1000
+	PageSize int `yaml:"page_size"`
+}
+
+func (c *Config) applyDefaults() {
+	if c.HTTPTimeoutSeconds <= 0 {
+		c.HTTPTimeoutSeconds = 30
+	}
+	if c.PageSize <= 0 {
+		c.PageSize = 100
+	}
+	if c.PageSize > 1000 {
+		c.PageSize = 1000
+	}
+	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
+	c.Account = strings.TrimSpace(c.Account)
+}
+
+// Validate 校验必填项。
+func (c *Config) Validate() error {
+	if c.BaseURL == "" {
+		return fmt.Errorf("base_url 不能为空")
+	}
+	if !strings.HasPrefix(c.BaseURL, "http://") && !strings.HasPrefix(c.BaseURL, "https://") {
+		return fmt.Errorf("base_url 必须以 http:// 或 https:// 开头")
+	}
+	if c.Account == "" {
+		return fmt.Errorf("account 不能为空")
+	}
+	if c.Password == "" {
+		return fmt.Errorf("password 不能为空")
+	}
+	return nil
+}
+
+// Load 读取并校验配置文件。
+func Load(path string) (*Config, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("读取配置文件失败: %w", err)
+	}
+	var c Config
+	if err := yaml.Unmarshal(data, &c); err != nil {
+		return nil, fmt.Errorf("解析配置文件失败: %w", err)
+	}
+	c.applyDefaults()
+	if err := c.Validate(); err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+// IsBlacklisted 判断用户是否命中黑名单（支持用户 ID 或邮箱，邮箱忽略大小写）。
+func (c *Config) IsBlacklisted(userID int64, email string) bool {
+	id := strconv.FormatInt(userID, 10)
+	for _, entry := range c.BlacklistUsers {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if entry == id || strings.EqualFold(entry, email) {
+			return true
+		}
+	}
+	return false
+}

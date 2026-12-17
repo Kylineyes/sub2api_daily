@@ -1,0 +1,24 @@
+# build artifacts
+sub2api-daily.exe
+sub2api-daily
+/crawler.exe
+
+# runtime output
+out.png
+*.png
+server.out
+server.err
+server.pid
+
+# go
+*.test
+
+# local config (contains credentials - never commit)
+config.yaml
+*.local.yaml
+
+# crawled raw data
+data/
+
+# local reference source (static analysis)
+sub2api_src/
