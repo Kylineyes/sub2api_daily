@@ -42,6 +42,8 @@ go run ./cmd/crawler --config config.yaml --out data
 
 配置参考 `config.example.yaml`，复制为 `config.yaml` 后填写站点与管理员账号（`config.yaml` 已被忽略，不会提交）。
 
+推送 `v*` 标签由 GitHub Actions 生成 linux/windows amd64 发布包；解压后二进制位于 `bin/` 目录，需与 `dashboard/` 静态目录同级运行。
+
 ## 目录结构
 
 ```

@@ -53,9 +53,9 @@ jobs:
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME}"
           PKG="sub2api_daily_${VERSION}_${GOOS}_${GOARCH}"
-          mkdir -p "out/${PKG}"
-          cp "dist/dashboard${{ matrix.ext }}" "out/${PKG}/"
-          cp "dist/crawler${{ matrix.ext }}" "out/${PKG}/"
+          mkdir -p "out/${PKG}/bin"
+          cp "dist/dashboard${{ matrix.ext }}" "out/${PKG}/bin/"
+          cp "dist/crawler${{ matrix.ext }}" "out/${PKG}/bin/"
           cp config.example.yaml "out/${PKG}/"
           cp README.md "out/${PKG}/"
           cp -r dashboard "out/${PKG}/dashboard"
