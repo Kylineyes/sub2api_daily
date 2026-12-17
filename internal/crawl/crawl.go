@@ -26,15 +26,6 @@ type Crawler struct {
 	counts CrawlCounts
 }
 
-// CrawlCounts 记录本次爬取各资源的条数。
-type CrawlCounts struct {
-	Users         int `json:"users"`
-	Blacklisted   int `json:"blacklisted_users"`
-	UsageRecords  int `json:"usage_records"`
-	RedeemCodes   int `json:"redeem_codes"`
-	PaymentOrders int `json:"payment_orders"`
-}
-
 // New 创建爬虫并准备输出目录。
 func New(cfg *config.Config, outDir string) (*Crawler, error) {
 	cli, err := client.New(cfg)
@@ -45,14 +36,6 @@ func New(cfg *config.Config, outDir string) (*Crawler, error) {
 		return nil, fmt.Errorf("创建输出目录失败: %w", err)
 	}
 	return &Crawler{cfg: cfg, cli: cli, outDir: outDir}, nil
-}
-
-type paginated struct {
-	Items    []json.RawMessage `json:"items"`
-	Total    int64             `json:"total"`
-	Page     int               `json:"page"`
-	PageSize int               `json:"page_size"`
-	Pages    int               `json:"pages"`
 }
 
 // Run 执行完整爬取流程，产出原始原子数据。
@@ -80,6 +63,7 @@ func (c *Crawler) Run(start, end string) error {
 	return c.writeMeta(start, end)
 }
 
+// cloneValues 复制查询参数，避免分页请求相互影响。
 func cloneValues(in url.Values) url.Values {
 	out := url.Values{}
 	for k, vs := range in {
@@ -121,6 +105,7 @@ func (c *Crawler) fetchAll(path string, query url.Values, onPage func(items []js
 	return nil
 }
 
+// writeRawArray 将原始条目按 JSON 数组写入输出目录。
 func (c *Crawler) writeRawArray(name string, items []json.RawMessage) error {
 	var b strings.Builder
 	b.WriteString("[\n")
@@ -135,6 +120,7 @@ func (c *Crawler) writeRawArray(name string, items []json.RawMessage) error {
 	return os.WriteFile(filepath.Join(c.outDir, name), []byte(b.String()), 0o644)
 }
 
+// dumpUsers 全量拉取用户列表并写入 users.json。
 func (c *Crawler) dumpUsers() error {
 	log.Printf("拉取用户列表 ...")
 	var all []json.RawMessage
@@ -162,6 +148,7 @@ func (c *Crawler) dumpUsers() error {
 	return nil
 }
 
+// dumpUsage 按日期区间拉取用量明细并写入 usage.jsonl。
 func (c *Crawler) dumpUsage(start, end string) error {
 	log.Printf("拉取用量明细（原子数据）...")
 	query := url.Values{}
@@ -204,6 +191,7 @@ func (c *Crawler) dumpUsage(start, end string) error {
 	return nil
 }
 
+// dumpRedeemCodes 全量拉取兑换码并写入 redeem_codes.json。
 func (c *Crawler) dumpRedeemCodes() error {
 	log.Printf("拉取兑换码 ...")
 	var all []json.RawMessage
@@ -222,6 +210,7 @@ func (c *Crawler) dumpRedeemCodes() error {
 	return nil
 }
 
+// dumpPaymentOrders 全量拉取充值订单并写入 payment_orders.json。
 func (c *Crawler) dumpPaymentOrders() error {
 	log.Printf("拉取充值订单 ...")
 	var all []json.RawMessage
@@ -240,6 +229,7 @@ func (c *Crawler) dumpPaymentOrders() error {
 	return nil
 }
 
+// saveRaw 拉取单个接口并原样保存 data。
 func (c *Crawler) saveRaw(name, path string, query url.Values) error {
 	data, err := c.cli.GetData(path, query)
 	if err != nil {
@@ -248,6 +238,7 @@ func (c *Crawler) saveRaw(name, path string, query url.Values) error {
 	return os.WriteFile(filepath.Join(c.outDir, name), data, 0o644)
 }
 
+// dumpDashboard 保存仪表盘总体、按模型与时序快照。
 func (c *Crawler) dumpDashboard(start, end string) error {
 	log.Printf("拉取仪表盘汇总快照 ...")
 	rangeQuery := url.Values{}
@@ -271,6 +262,7 @@ func (c *Crawler) dumpDashboard(start, end string) error {
 	return nil
 }
 
+// writeMeta 写入本次爬取的元数据。
 func (c *Crawler) writeMeta(start, end string) error {
 	meta := map[string]any{
 		"base_url":       c.cfg.BaseURL,

@@ -1,0 +1,65 @@
+// 看板示例数据：仅在 file:// 直接打开或接口不可用时回退展示。
+var SAMPLE = {
+  date: "2026-12-18",
+  total_users: 12486, new_users: 86, paying_users: 47, suspicious_total: 10,
+  suspicious: [
+    { user_id: 10248, account: "x8k2m@tempmail.com", created_at: "2026-12-18T22:41:12+08:00" },
+    { user_id: 10245, account: "qz7p1@mailinator.com", created_at: "2026-12-18T21:07:55+08:00" },
+    { user_id: 10239, account: "testuser88@yopmail.com", created_at: "2026-12-18T19:52:30+08:00" },
+    { user_id: 10233, account: "a91kf@guerrillamail.com", created_at: "2026-12-18T18:20:11+08:00" },
+    { user_id: 10228, account: "spam01@10minutemail.com", created_at: "2026-12-18T16:44:09+08:00" },
+    { user_id: 10221, account: "user_9x2@throwaway.email", created_at: "2026-12-18T15:13:41+08:00" },
+    { user_id: 10215, account: "trial@test-mail.cn", created_at: "2026-12-18T13:58:02+08:00" },
+    { user_id: 10208, account: "mike2026@example.org", created_at: "2026-12-18T12:31:27+08:00" },
+    { user_id: 10199, account: "zz_88@dispostable.com", created_at: "2026-12-18T10:12:53+08:00" },
+    { user_id: 10190, account: "hello@fakeinbox.com", created_at: "2026-12-18T09:03:18+08:00" }
+  ]
+};
+
+var AMOUNT_SAMPLE = {
+  date: "2026-12-18",
+  day_billing: 1234.56,
+  day_recharge: 500.0,
+  month_billing: 23456.78,
+  month_recharge: 8000.0,
+  user_balance_total: 15678.9
+};
+
+var SAMPLE_TOP = {
+  date: "2026-12-18",
+  models: [
+    { model: "gpt-6.3-astra", tokens: 3669288425, actual_cost: 120.5 },
+    { model: "deepseek-v4.1-flash", tokens: 788303725, actual_cost: 50.2 },
+    { model: "gpt-6.1-sol", tokens: 258129257, actual_cost: 30.1 }
+  ],
+  users: [
+    { user_id: 164, email: "lunarmaxim@qq.com", actual_cost: 48.02, tokens: 512000000 },
+    { user_id: 2, email: "1029914166@qq.com", actual_cost: 20.5, tokens: 210000000 },
+    { user_id: 151, email: "silly4867@foxmail.com", actual_cost: 10.0, tokens: 98000000 }
+  ]
+};
+
+var SAMPLE_TRENDS = (function () {
+  function build(baseReq, baseTok, baseCost) {
+    var req = [], tok = [], cost = [];
+    var r = 0, t = 0, c = 0;
+    for (var h = 0; h < HOURS_PER_DAY; h++) {
+      var f = h < 6 ? 0 : (h < 20 ? (h - 5) : 15);
+      r += baseReq * f;
+      t += baseTok * f;
+      c += baseCost * f;
+      req.push(r);
+      tok.push(t);
+      cost.push(c);
+    }
+    return { requests: req, tokens: tok, actual_cost: cost };
+  }
+  var s1 = build(3, 1400, 0.6); s1.model = "claude-sonnet-4";
+  var s2 = build(2, 1100, 0.5); s2.model = "gpt-4o";
+  var s3 = build(1, 900, 0.4); s3.model = "gpt-5";
+  return {
+    date: "2026-12-18",
+    models: ["claude-sonnet-4", "gpt-4o", "gpt-5"],
+    series: [s1, s2, s3]
+  };
+})();

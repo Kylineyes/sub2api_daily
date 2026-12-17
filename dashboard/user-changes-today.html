@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>站点每日总结日报</title>
+  <link rel="stylesheet" href="theme.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- 顶部：整体标题、日期选择、数据来源角标与导出 -->
+    <header class="topbar">
+      <div class="brand"><h1>站点每日总结日报</h1></div>
+      <div class="toolbar">
+        <label class="date-field">日期
+          <input class="date-input" id="date-picker" type="date" />
+        </label>
+        <span class="badge badge--info" id="data-badge">数据</span>
+        <button class="btn btn-accent" id="btn-export" type="button">导出 PNG</button>
+      </div>
+    </header>
+
+    <!-- 用户变更：左侧三指标并列，右侧可疑用户明细 -->
+    <section class="panel">
+      <div class="list-head">
+        <div class="panel-title">用户变更</div>
+      </div>
+      <div class="usercols">
+        <div class="usercols-left">
+          <div class="metric-grid metric-grid--3">
+            <div class="metric">
+              <div class="metric-label">当天总用户数</div>
+              <div class="metric-value" id="kpi-total">--</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">当天新增用户数</div>
+              <div class="metric-value" id="kpi-new">--</div>
+            </div>
+            <div class="metric">
+              <div class="metric-label">当天消费用户数
+                <span class="help" data-tip="当天花费金额>=1的用户数">?</span>
+              </div>
+              <div class="metric-value" id="kpi-paying">--</div>
+            </div>
+          </div>
+        </div>
+        <div class="usercols-right">
+          <div class="list-head">
+            <div class="panel-title">当天可疑用户明细</div>
+            <span class="panel-count" id="sus-count">-- 人</span>
+          </div>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>用户 ID</th>
+                  <th>账号</th>
+                  <th>注册时间</th>
+                </tr>
+              </thead>
+              <tbody id="sus-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 金额变更：五个金额指标 -->
+    <section class="panel">
+      <div class="list-head">
+        <div class="panel-title">金额变更</div>
+      </div>
+      <div class="metric-grid">
+        <div class="metric">
+          <div class="metric-label">当天计费金额</div>
+          <div class="metric-value" id="amt-day-billing">--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">当天充值金额</div>
+          <div class="metric-value" id="amt-day-recharge">--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">当月计费总金额</div>
+          <div class="metric-value" id="amt-month-billing">--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">当月充值总金额</div>
+          <div class="metric-value" id="amt-month-recharge">--</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">用户残留总金额</div>
+          <div class="metric-value" id="amt-balance-total">--</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 当天消费Top：模型 Top3 / 用户 Top3 -->
+    <section class="panel">
+      <div class="list-head">
+        <div class="panel-title">当天消费Top</div>
+      </div>
+      <div class="topcols">
+        <div class="topcol">
+          <div class="top-title">模型 Top3</div>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>模型名</th>
+                  <th>token消耗量(M)</th>
+                  <th>计费金额</th>
+                </tr>
+              </thead>
+              <tbody id="top-models-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="topcol">
+          <div class="top-title">用户 Top3</div>
+          <div class="table-wrap">
+            <table class="tbl">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>用户邮箱</th>
+                  <th>token消耗量(M)</th>
+                  <th>计费金额</th>
+                </tr>
+              </thead>
+              <tbody id="top-users-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 当天额度请求趋势：2 指标 × 3 模型 -->
+    <section class="panel">
+      <div class="list-head">
+        <div class="panel-title">当天额度请求趋势</div>
+      </div>
+      <div class="chart-grid" id="chart-grid"></div>
+    </section>
+  </div>
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/html2canvas.min.js"></script>
+  <script src="constants.js"></script>
+  <script src="samples.js"></script>
+  <script src="render.js"></script>
+  <script src="charts.js"></script>
+  <script src="export.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

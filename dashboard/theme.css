@@ -1,0 +1,197 @@
+/* ============================================================
+   sub2api 数据看板 · 统一主题 Design Tokens
+   所有看板共用本文件；页面内禁止写死颜色/间距/字号。
+   ============================================================ */
+:root{
+  /* 背景与表面 */
+  --c-bg:#f4f6f9; --c-surface:#ffffff;
+  --c-surface-2:#f8fafc; --c-border:#e6e8ec;
+  --c-border-strong:#d5dae2;
+  /* 文本 */
+  --c-text:#1f2430; --c-text-2:#5b6472; --c-text-3:#8a94a6;
+  /* 品牌与语义 */
+  --c-accent:#4f46e5; --c-accent-weak:#eef2ff;
+  --c-success:#128a4f; --c-success-bg:#e7f6ee;
+  --c-warning:#b45309; --c-warning-bg:#fdf3e7;
+  --c-danger:#d92d20; --c-danger-bg:#fdecea;
+  --c-info:#2563eb; --c-info-bg:#e8f0fe;
+  /* 圆角 */
+  --r-lg:14px; --r-md:10px; --r-sm:8px; --r-pill:999px;
+  /* 间距 4/8 栅格 */
+  --s-1:4px; --s-2:8px; --s-3:12px;
+  --s-4:16px; --s-5:24px; --s-6:32px; --s-7:40px;
+  /* 阴影 */
+  --shadow-1:0 1px 2px rgba(16,24,40,.04), 0 1px 3px rgba(16,24,40,.06);
+  --shadow-2:0 8px 28px rgba(16,24,40,.08);
+  /* 字体与字号 */
+  --font-sans:"Inter","PingFang SC","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"JetBrains Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --fs-xs:12px; --fs-sm:13px; --fs-md:14px;
+  --fs-lg:16px; --fs-xl:20px; --fs-2xl:28px; --fs-3xl:34px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--c-bg);color:var(--c-text);
+  font-family:var(--font-sans);font-size:var(--fs-md);line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+}
+.app{max-width:1400px;margin:0 auto;padding:var(--s-6)}
+
+/* 顶栏 */
+.topbar{
+  display:flex;justify-content:space-between;align-items:flex-end;
+  gap:var(--s-4);margin-bottom:var(--s-5);
+}
+.brand h1{margin:0;font-size:var(--fs-xl);font-weight:650;letter-spacing:-.01em}
+.toolbar{display:flex;align-items:center;gap:var(--s-2)}
+.date-field{
+  display:inline-flex;align-items:center;gap:var(--s-2);
+  color:var(--c-text-2);font-size:var(--fs-sm);background:var(--c-surface);
+  border:1px solid var(--c-border);border-radius:var(--r-sm);padding:6px 10px;
+}
+.date-input{
+  border:none;outline:none;background:transparent;color:var(--c-text);
+  font-family:var(--font-sans);font-size:var(--fs-sm);
+  font-variant-numeric:tabular-nums;
+}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--c-surface);border:1px solid var(--c-border);
+  border-radius:var(--r-sm);padding:7px 12px;
+  color:var(--c-text-2);font-size:var(--fs-sm);cursor:pointer;transition:all .15s;
+}
+.btn:hover{border-color:var(--c-border-strong);color:var(--c-text)}
+.btn-accent{background:var(--c-accent);border-color:var(--c-accent);color:#fff}
+.btn-accent:hover{filter:brightness(1.05);color:#fff}
+
+/* 面板 */
+.panel{
+  background:var(--c-surface);border:1px solid var(--c-border);
+  border-radius:var(--r-lg);box-shadow:var(--shadow-1);overflow:hidden;
+}
+.panel + .panel{margin-top:var(--s-4)}
+.list-head{
+  display:flex;justify-content:space-between;align-items:center;
+  gap:var(--s-3);padding:var(--s-4) var(--s-5);
+  border-bottom:1px solid var(--c-border);
+}
+.panel-title{
+  display:flex;align-items:center;gap:var(--s-2);
+  font-size:var(--fs-md);font-weight:600;color:var(--c-text);
+}
+.panel-count{
+  display:inline-flex;align-items:center;gap:6px;
+  background:var(--c-danger-bg);color:var(--c-danger);
+  font-size:var(--fs-xs);font-weight:600;
+  border-radius:var(--r-pill);padding:3px 10px;
+}
+
+/* 表格 */
+.table-wrap{overflow-x:auto}
+table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.tbl thead th{
+  text-align:left;color:var(--c-text-3);font-weight:600;white-space:nowrap;
+  padding:10px 16px;background:var(--c-surface-2);
+  border-bottom:1px solid var(--c-border);position:sticky;top:0;z-index:1;
+}
+.tbl tbody td{
+  padding:12px 16px;border-bottom:1px solid var(--c-border);
+  white-space:nowrap;color:var(--c-text);
+}
+.tbl tbody tr:last-child td{border-bottom:none}
+.tbl tbody tr:hover{background:var(--c-surface-2)}
+.mono{font-family:var(--font-mono);font-size:var(--fs-xs)}
+/* 表格统一字体：表头与正文同字体、同字号（字重保留表头加粗） */
+.tbl th,.tbl td{font-family:var(--font-sans);font-size:var(--fs-sm)}
+
+/* 徽标 */
+.badge{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:var(--fs-xs);font-weight:500;
+  border-radius:var(--r-pill);padding:2px 9px;
+}
+.badge--info{color:var(--c-info);background:var(--c-info-bg)}
+
+/* 帮助提示 */
+.help{
+  position:relative;display:inline-flex;align-items:center;justify-content:center;
+  width:15px;height:15px;border-radius:50%;
+  border:1px solid var(--c-border-strong);color:var(--c-text-3);
+  font-size:10px;font-weight:700;line-height:1;cursor:help;
+}
+.help:hover{border-color:var(--c-accent);color:var(--c-accent)}
+.help::after{
+  content:attr(data-tip);position:absolute;left:50%;bottom:140%;
+  transform:translateX(-50%);white-space:nowrap;
+  background:#1f2430;color:#fff;font-size:var(--fs-xs);font-weight:400;
+  padding:6px 10px;border-radius:var(--r-sm);opacity:0;
+  pointer-events:none;transition:opacity .12s;z-index:20;
+}
+.help::before{
+  content:"";position:absolute;left:50%;bottom:122%;
+  transform:translateX(-50%);border:5px solid transparent;
+  border-top-color:#1f2430;opacity:0;transition:opacity .12s;z-index:20;
+}
+.help:hover::after,.help:hover::before{opacity:1}
+
+/* 指标网格 */
+.metric-grid{display:grid;grid-template-columns:repeat(5,1fr)}
+.metric-grid--3{grid-template-columns:repeat(3,1fr)}
+.metric{
+  padding:var(--s-5);border-right:1px solid var(--c-border);
+  display:flex;flex-direction:column;gap:var(--s-2);
+}
+.metric:last-child{border-right:none}
+.metric-label{color:var(--c-text-2);font-size:var(--fs-sm);font-weight:600}
+.metric-value{
+  font-size:var(--fs-2xl);font-weight:680;
+  letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+}
+
+/* 用户变更：左侧三指标并列，右侧可疑明细 */
+.usercols{display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr)}
+.usercols-left{border-right:1px solid var(--c-border);display:flex;align-items:stretch}
+.usercols-left .metric-grid{width:100%;padding:0}
+.usercols-right{display:flex;flex-direction:column;min-width:0}
+
+/* 当天消费Top：左右两个表 */
+.topcols{display:grid;grid-template-columns:1fr 1fr}
+.topcol{border-right:1px solid var(--c-border);min-width:0}
+.topcol:last-child{border-right:none}
+.top-title{
+  padding:var(--s-3) var(--s-5);color:var(--c-text-2);
+  font-size:var(--fs-sm);font-weight:600;
+  border-bottom:1px solid var(--c-border);
+}
+
+/* 趋势图网格 */
+.chart-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:var(--s-4);padding:var(--s-4) var(--s-5);
+}
+.chart-card{
+  border:1px solid var(--c-border);border-radius:var(--r-md);
+  padding:var(--s-3);background:var(--c-surface-2);
+}
+.chart-title{
+  font-size:var(--fs-xs);font-weight:600;color:var(--c-text-2);
+  margin-bottom:var(--s-2);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;
+}
+.chart-box{position:relative;height:170px}
+.chart-empty{
+  grid-column:1/-1;padding:var(--s-6);text-align:center;
+  color:var(--c-text-3);font-size:var(--fs-sm);
+}
+
+@media (max-width:900px){
+  .app{padding:var(--s-4)}
+  .topbar{flex-direction:column;align-items:stretch}
+  .metric-grid,.metric-grid--3{grid-template-columns:1fr}
+  .usercols{grid-template-columns:1fr}
+  .usercols-left{border-right:none;border-bottom:1px solid var(--c-border)}
+  .topcols{grid-template-columns:1fr}
+  .topcol{border-right:none;border-bottom:1px solid var(--c-border)}
+  .chart-grid{grid-template-columns:1fr}
+}

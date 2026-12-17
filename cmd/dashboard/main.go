@@ -1,0 +1,119 @@
+// Package main 启动看板 HTTP 服务：提供静态看板页面与真实数据接口。
+package main
+
+import (
+	"encoding/json"
+	"flag"
+	"log"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"sub2api_daily/internal/config"
+	"sub2api_daily/internal/dashboard"
+)
+
+// main 解析命令行参数并启动看板 HTTP 服务。
+func main() {
+	configPath := flag.String("config", "config.yaml", "配置文件路径")
+	addr := flag.String("addr", "127.0.0.1:8088", "监听地址（默认仅本机）")
+	dir := flag.String("dir", "dashboard", "看板静态文件目录")
+	flag.Parse()
+
+	log.SetFlags(log.LstdFlags)
+
+	cfg, err := config.Load(*configPath)
+	if err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
+	svc, err := dashboard.New(cfg)
+	if err != nil {
+		log.Fatalf("初始化看板服务失败: %v", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/dashboard/user-changes", func(w http.ResponseWriter, r *http.Request) {
+		date := r.URL.Query().Get("date")
+		if date == "" {
+			date = time.Now().Format("2006-01-02")
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		board, err := svc.Board(date)
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 1, "message": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "message": "success", "data": board})
+	})
+	mux.HandleFunc("/api/dashboard/amount-changes", func(w http.ResponseWriter, r *http.Request) {
+		date := r.URL.Query().Get("date")
+		if date == "" {
+			date = time.Now().Format("2006-01-02")
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		board, err := svc.AmountBoard(date)
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 1, "message": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "message": "success", "data": board})
+	})
+
+	mux.HandleFunc("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok"})
+	})
+
+	mux.HandleFunc("/api/dashboard/model-trends", func(w http.ResponseWriter, r *http.Request) {
+		date := r.URL.Query().Get("date")
+		if date == "" {
+			date = time.Now().Format("2006-01-02")
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		trends, err := svc.ModelTrends(date)
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 1, "message": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "message": "success", "data": trends})
+	})
+
+	mux.HandleFunc("/api/dashboard/consumption-top", func(w http.ResponseWriter, r *http.Request) {
+		date := r.URL.Query().Get("date")
+		if date == "" {
+			date = time.Now().Format("2006-01-02")
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		top, err := svc.ConsumptionTop(date)
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 1, "message": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "message": "success", "data": top})
+	})
+
+	fileServer := http.FileServer(http.Dir(*dir))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			http.ServeFile(w, r, filepath.Join(*dir, "user-changes-today.html"))
+			return
+		}
+		fileServer.ServeHTTP(w, r)
+	})
+
+	displayAddr := *addr
+	if strings.HasPrefix(displayAddr, ":") {
+		displayAddr = "127.0.0.1" + displayAddr
+	} else if strings.HasPrefix(displayAddr, "0.0.0.0:") {
+		displayAddr = "127.0.0.1:" + strings.TrimPrefix(displayAddr, "0.0.0.0:")
+	}
+	log.Printf("看板服务启动: http://%s  (dir=%s)", displayAddr, *dir)
+	if err := http.ListenAndServe(*addr, mux); err != nil {
+		log.Fatalf("服务退出: %v", err)
+	}
+}

@@ -2,36 +2,54 @@
 
 ## 项目背景
 
-本项目依托 sub2api 工程，调用其公开 API 拉取每日中转站的总概括数据，整理并呈现为可视化日报。
+本项目依托 sub2api 工程，调用其公开 API 拉取每日中转站的总概括数据，整理并呈现为可视化看板。
+
+## 功能
+
+- 原始数据爬取：按日期拉取用户、用量明细、兑换码、充值订单等原始数据。
+- 可视化看板：用户变更、金额变更、当天消费 Top、当天额度请求趋势。
+- 支持黑名单剔除、日期切换、整页导出 PNG。
 
 ## 技术栈
 
-- 语言：Go（单二进制实现）
-- 模板：Go html/template
-- 出图：chromedp 驱动本机 Chrome/Edge 无头渲染
+- 语言：Go（单二进制服务）
+- 配置：YAML
+- 看板：静态 HTML/CSS/JS，本地 Chart.js 与 html2canvas
 
 ## 构建与运行
 
 ```powershell
-# 拉取依赖（国内网络可走镜像）
 $env:GOPROXY="https://goproxy.cn,direct"
 go mod tidy
-
-# 启动（默认端口 8080）
-go run . -port 8080
-# 或先编译再运行
-go build -o sub2api-daily.exe . ; ./sub2api-daily.exe -port 8080
+go build ./...
 ```
 
-启动后访问 http://127.0.0.1:8080 ，选择日期并导出日报。
+看板服务：
+
+```powershell
+go run ./cmd/dashboard --config config.yaml --dir dashboard
+# 默认访问 http://127.0.0.1:8088/
+```
+
+原始数据爬取：
+
+```powershell
+go run ./cmd/crawler --config config.yaml --out data
+```
+
+配置参考 `config.example.yaml`，复制为 `config.yaml` 后填写站点与管理员账号（`config.yaml` 已被忽略，不会提交）。
 
 ## 目录结构
 
 ```
 sub2api_daily/
-  main.go            # HTTP 服务、数据构造与出图
-  web/
-    card.tmpl        # 日报卡片模板
-    index.tmpl       # 前端交互页
+  cmd/crawler/        # 原始数据爬取入口
+  cmd/dashboard/      # 看板服务入口
+  internal/config/    # 配置加载
+  internal/client/    # sub2api 管理端 HTTP 客户端
+  internal/crawl/     # 原始数据爬取逻辑
+  internal/dashboard/ # 看板数据聚合
+  dashboard/          # 看板前端（HTML/CSS/JS、本地 Chart.js/html2canvas）
+  docs/               # 接口文档
   go.mod / go.sum
 ```

@@ -22,12 +22,15 @@ type Config struct {
 	Proxy string `yaml:"proxy"`
 	// BlacklistUsers 黑名单用户（用户 ID 或邮箱），不纳入日报计费统计
 	BlacklistUsers []string `yaml:"blacklist_users"`
+	// EmailSuffixWhitelist 正常邮箱后缀白名单（不含 @）；不在其中的后缀视为异常邮箱
+	EmailSuffixWhitelist []string `yaml:"email_suffix_whitelist"`
 	// HTTPTimeoutSeconds HTTP 请求超时（秒），默认 30
 	HTTPTimeoutSeconds int `yaml:"http_timeout_seconds"`
 	// PageSize 分页大小，默认 100，最大 1000
 	PageSize int `yaml:"page_size"`
 }
 
+// applyDefaults 填充可选配置的默认值并做基础归一化。
 func (c *Config) applyDefaults() {
 	if c.HTTPTimeoutSeconds <= 0 {
 		c.HTTPTimeoutSeconds = 30
@@ -85,6 +88,21 @@ func (c *Config) IsBlacklisted(userID int64, email string) bool {
 			continue
 		}
 		if entry == id || strings.EqualFold(entry, email) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsWhitelistedEmailSuffix 判断邮箱后缀是否在白名单内（忽略大小写）。
+func (c *Config) IsWhitelistedEmailSuffix(email string) bool {
+	at := strings.LastIndex(email, "@")
+	if at < 0 || at == len(email)-1 {
+		return false
+	}
+	suffix := strings.ToLower(strings.TrimSpace(email[at+1:]))
+	for _, s := range c.EmailSuffixWhitelist {
+		if strings.ToLower(strings.TrimSpace(s)) == suffix {
 			return true
 		}
 	}

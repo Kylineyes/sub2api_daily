@@ -13,6 +13,10 @@ server.pid
 # go
 *.test
 
+# local build/runtime
+bin/
+logs/
+
 # local config (contains credentials - never commit)
 config.yaml
 *.local.yaml

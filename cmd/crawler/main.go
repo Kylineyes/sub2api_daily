@@ -9,6 +9,7 @@ import (
 	"sub2api_daily/internal/crawl"
 )
 
+// main 解析命令行参数并执行一次原始数据爬取。
 func main() {
 	configPath := flag.String("config", "config.yaml", "配置文件路径")
 	outDir := flag.String("out", "data", "原始数据输出目录")

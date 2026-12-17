@@ -1,0 +1,107 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build-${{ matrix.goos }}-${{ matrix.goarch }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            ext: ""
+            archive: tar.gz
+          - goos: windows
+            goarch: amd64
+            ext: ".exe"
+            archive: zip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build binaries
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          go build -trimpath -ldflags "-s -w" -o "dist/dashboard${{ matrix.ext }}" ./cmd/dashboard
+          go build -trimpath -ldflags "-s -w" -o "dist/crawler${{ matrix.ext }}" ./cmd/crawler
+
+      - name: Package
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          PKG="sub2api_daily_${VERSION}_${GOOS}_${GOARCH}"
+          mkdir -p "out/${PKG}"
+          cp "dist/dashboard${{ matrix.ext }}" "out/${PKG}/"
+          cp "dist/crawler${{ matrix.ext }}" "out/${PKG}/"
+          cp config.example.yaml "out/${PKG}/"
+          cp README.md "out/${PKG}/"
+          cp -r dashboard "out/${PKG}/dashboard"
+          if [ -d docs ]; then cp -r docs "out/${PKG}/docs"; fi
+          if [ "${{ matrix.archive }}" = "zip" ]; then
+            if ! command -v zip >/dev/null 2>&1; then
+              sudo apt-get update && sudo apt-get install -y zip
+            fi
+            (cd out && zip -qr "${PKG}.zip" "${PKG}")
+            mv "out/${PKG}.zip" dist/
+          else
+            tar -C out -czf "dist/${PKG}.tar.gz" "${PKG}"
+          fi
+          rm -rf out
+          rm -f "dist/dashboard${{ matrix.ext }}" "dist/crawler${{ matrix.ext }}"
+          ls -lh dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+          ls -lh
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

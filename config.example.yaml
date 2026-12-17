@@ -21,6 +21,13 @@ proxy: ""
 #   - "blocked@example.com"
 blacklist_users: []
 
+# 正常邮箱后缀白名单（不含 @）；不在其中的后缀视为异常邮箱
+email_suffix_whitelist:
+  - "163.com"
+  - "qq.com"
+  - "139.com"
+  - "gmail.com"
+
 # 可选：HTTP 请求超时（秒），默认 30
 http_timeout_seconds: 30
 
