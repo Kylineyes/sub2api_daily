@@ -29,10 +29,12 @@ go build ./...
 
 ```powershell
 go run ./cmd/dashboard --config config.yaml --dir dashboard
-# 默认访问 http://127.0.0.1:8088/
+# 默认访问 http://127.0.0.1:8088/（监听地址由 config.yaml 的 host/port 决定，--addr 可临时覆盖）
 ```
 
 若 `config.yaml` 配置了 `http_auth_password`，页面与接口需 HTTP Basic 认证（用户名 `http_auth_username`，默认 `admin`；密码留空则不加认证）。
+
+出站请求（登录与数据拉取）统一走 `config.yaml` 的 `proxy`（留空直连，支持 http / socks5）。
 
 原始数据爬取：
 

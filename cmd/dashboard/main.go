@@ -18,7 +18,7 @@ import (
 // main 解析命令行参数并启动看板 HTTP 服务。
 func main() {
 	configPath := flag.String("config", "config.yaml", "配置文件路径")
-	addr := flag.String("addr", "127.0.0.1:8088", "监听地址（默认仅本机）")
+	addr := flag.String("addr", "", "监听地址 host:port；留空则使用配置的 host/port（默认 127.0.0.1:8088）")
 	dir := flag.String("dir", "dashboard", "看板静态文件目录")
 	flag.Parse()
 
@@ -107,7 +107,11 @@ func main() {
 		fileServer.ServeHTTP(w, r)
 	})
 
-	displayAddr := *addr
+	listenAddr := strings.TrimSpace(*addr)
+	if listenAddr == "" {
+		listenAddr = cfg.ListenAddr()
+	}
+	displayAddr := listenAddr
 	if strings.HasPrefix(displayAddr, ":") {
 		displayAddr = "127.0.0.1" + displayAddr
 	} else if strings.HasPrefix(displayAddr, "0.0.0.0:") {
@@ -120,7 +124,7 @@ func main() {
 	}
 
 	log.Printf("看板服务启动: http://%s  (dir=%s)", displayAddr, *dir)
-	if err := http.ListenAndServe(*addr, handler); err != nil {
+	if err := http.ListenAndServe(listenAddr, handler); err != nil {
 		log.Fatalf("服务退出: %v", err)
 	}
 }

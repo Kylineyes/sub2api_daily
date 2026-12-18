@@ -3,6 +3,7 @@ package config
 
 import (
 	"fmt"
+	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -28,6 +29,10 @@ type Config struct {
 	HTTPTimeoutSeconds int `yaml:"http_timeout_seconds"`
 	// PageSize 分页大小，默认 100，最大 1000
 	PageSize int `yaml:"page_size"`
+	// Host 看板服务监听主机，留空默认 127.0.0.1（仅本机）；需局域网访问时设为 0.0.0.0
+	Host string `yaml:"host"`
+	// Port 看板服务监听端口，留空或非正数默认 8088
+	Port int `yaml:"port"`
 	// HTTPAuthUsername HTTP 访问认证用户名；仅在 HTTPAuthPassword 非空时生效，留空默认 admin
 	HTTPAuthUsername string `yaml:"http_auth_username"`
 	// HTTPAuthPassword HTTP 访问认证密码；留空表示不启用访问认证
@@ -47,6 +52,13 @@ func (c *Config) applyDefaults() {
 	}
 	c.BaseURL = strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	c.Account = strings.TrimSpace(c.Account)
+	c.Host = strings.TrimSpace(c.Host)
+	if c.Host == "" {
+		c.Host = "127.0.0.1"
+	}
+	if c.Port <= 0 {
+		c.Port = 8088
+	}
 	c.HTTPAuthUsername = strings.TrimSpace(c.HTTPAuthUsername)
 	if c.HTTPAuthPassword != "" && c.HTTPAuthUsername == "" {
 		c.HTTPAuthUsername = "admin"
@@ -66,6 +78,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Password == "" {
 		return fmt.Errorf("password 不能为空")
+	}
+	if c.Port > 65535 {
+		return fmt.Errorf("port 必须在 1-65535 之间")
 	}
 	return nil
 }
@@ -90,6 +105,11 @@ func Load(path string) (*Config, error) {
 // AuthEnabled 是否启用 HTTP 访问认证（以密码是否配置为准）。
 func (c *Config) AuthEnabled() bool {
 	return c.HTTPAuthPassword != ""
+}
+
+// ListenAddr 返回看板服务的监听地址（host:port）。
+func (c *Config) ListenAddr() string {
+	return net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 }
 
 // IsBlacklisted 判断用户是否命中黑名单（支持用户 ID 或邮箱，邮箱忽略大小写）。

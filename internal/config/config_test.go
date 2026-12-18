@@ -46,3 +46,17 @@ func TestAuthDefaultsAndEnabled(t *testing.T) {
 		t.Fatal("未配置密码时不应启用访问认证")
 	}
 }
+
+// TestListenAddr 覆盖监听地址的默认值与自定义 host/port。
+func TestListenAddr(t *testing.T) {
+	def := &Config{}
+	def.applyDefaults()
+	if got := def.ListenAddr(); got != "127.0.0.1:8088" {
+		t.Fatalf("默认监听地址应为 127.0.0.1:8088，实际为 %q", got)
+	}
+	custom := &Config{Host: "0.0.0.0", Port: 9000}
+	custom.applyDefaults()
+	if got := custom.ListenAddr(); got != "0.0.0.0:9000" {
+		t.Fatalf("自定义监听地址应为 0.0.0.0:9000，实际为 %q", got)
+	}
+}

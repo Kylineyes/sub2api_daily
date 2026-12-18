@@ -34,6 +34,11 @@ http_timeout_seconds: 30
 # 可选：分页大小，默认 100，最大 1000
 page_size: 100
 
+# 看板服务监听主机与端口（可选）；host 留空默认 127.0.0.1（仅本机），需局域网访问设为 0.0.0.0
+host: "127.0.0.1"
+# 看板服务监听端口（可选）；留空或非正数默认 8088
+port: 8088
+
 # 看板服务的 HTTP 访问认证（Basic Auth）；密码留空表示不启用访问认证
 http_auth_username: "admin"
 http_auth_password: "change-me"

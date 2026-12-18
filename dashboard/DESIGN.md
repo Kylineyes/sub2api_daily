@@ -54,7 +54,7 @@
 
 ## 6. 数据来源与接口
 
-看板服务 `cmd/dashboard`，默认监听 `127.0.0.1:8088`：
+看板服务 `cmd/dashboard`，监听地址由 `config.yaml` 的 `host`/`port` 决定（默认 `127.0.0.1:8088`，`--addr` 可临时覆盖）；出站请求走 `proxy`：
 
 - `GET /api/dashboard/user-changes?date=YYYY-MM-DD`
 - `GET /api/dashboard/amount-changes?date=YYYY-MM-DD`
