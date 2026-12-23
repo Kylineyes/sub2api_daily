@@ -9,6 +9,8 @@ const (
 	boardPageSize = 1000
 	// cacheTTL 是用户与用量明细短时缓存的有效期。
 	cacheTTL = 60 * time.Second
+	// trendCacheTTL 是「当月用户趋势」结果的缓存有效期（计算较慢，缓存更久）。
+	trendCacheTTL = 10 * time.Minute
 	// suspicionLimit 是可疑用户明细最多展示的条数。
 	suspicionLimit = 10
 	// topLimit 是消费 Top 榜的条数。
@@ -36,6 +38,8 @@ const (
 	apiPathAdminUsage       = "/api/v1/admin/usage"
 	apiPathAdminUsageStats  = "/api/v1/admin/usage/stats"
 	apiPathAdminRedeemCodes = "/api/v1/admin/redeem-codes"
+	// apiPathAdminUserBreakdown 是「按用户拆分」聚合接口（可按日统计消费用户）。
+	apiPathAdminUserBreakdown = "/api/v1/admin/dashboard/user-breakdown"
 )
 
 // IDSet 表示用户 ID 集合，用于黑名单等语义化传参。
@@ -48,6 +52,12 @@ type SuspiciousUser struct {
 	CreatedAt string `json:"created_at"`
 }
 
+// DayValue 是某一天的单值点（用于当月趋势折线）。
+type DayValue struct {
+	Date  string `json:"date"`
+	Value int    `json:"value"`
+}
+
 // Board 是「用户变更」看板数据。
 type Board struct {
 	Date            string           `json:"date"`
@@ -56,6 +66,15 @@ type Board struct {
 	PayingUsers     int              `json:"paying_users"`
 	SuspiciousTotal int              `json:"suspicious_total"`
 	Suspicious      []SuspiciousUser `json:"suspicious"`
+}
+
+// UserTrend 是「用户变更」面板的当月趋势数据。
+type UserTrend struct {
+	Date string `json:"date"`
+	// MonthTotalUsers 是当月每日累计总用户数（1 号至今天/月底）。
+	MonthTotalUsers []DayValue `json:"month_total_users"`
+	// MonthPayingUsers 是当月每日消费用户数（当日 actual_cost>=1 去重、剔除黑名单）。
+	MonthPayingUsers []DayValue `json:"month_paying_users"`
 }
 
 // AmountBoard 是「金额变更」看板数据。
@@ -148,6 +167,12 @@ type usersCacheEntry struct {
 type usageCacheEntry struct {
 	items []apiUsage
 	exp   time.Time
+}
+
+// utrendCacheEntry 是「当月用户趋势」缓存项。
+type utrendCacheEntry struct {
+	item *UserTrend
+	exp  time.Time
 }
 
 // modelHourAgg 是单个模型按小时聚合的中间结果。

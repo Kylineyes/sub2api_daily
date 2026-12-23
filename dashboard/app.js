@@ -57,16 +57,20 @@ function loadAll(date) {
               return fetchBoard("/api/dashboard/model-trends" + q, isFile, seq, signal,
                 renderTrends, renderTrendsError, SAMPLE_TRENDS)
                 .then(function (rt) {
-                  if (seq !== loadSeq) { return; }
-                  var realCount = (ru.real ? 1 : 0) + (ra.real ? 1 : 0) +
-                    (rtop.real ? 1 : 0) + (rt.real ? 1 : 0);
-                  if (realCount === 4) {
-                    setBadge("真实数据");
-                  } else if (realCount === 0) {
-                    setBadge(isFile ? "示例数据" : "无法连接");
-                  } else {
-                    setBadge("部分数据");
-                  }
+                  return fetchBoard("/api/dashboard/user-trends" + q, isFile, seq, signal,
+                    renderUserTrends, renderUserTrendsError, SAMPLE)
+                    .then(function (rut) {
+                      if (seq !== loadSeq) { return; }
+                      var realCount = (ru.real ? 1 : 0) + (ra.real ? 1 : 0) +
+                        (rtop.real ? 1 : 0) + (rt.real ? 1 : 0) + (rut.real ? 1 : 0);
+                      if (realCount === 5) {
+                        setBadge("真实数据");
+                      } else if (realCount === 0) {
+                        setBadge(isFile ? "示例数据" : "无法连接");
+                      } else {
+                        setBadge("部分数据");
+                      }
+                    });
                 });
             });
         });

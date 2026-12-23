@@ -3,6 +3,7 @@ package dashboard
 import (
 	"fmt"
 	"sort"
+	"sync"
 	"time"
 )
 
@@ -89,6 +90,96 @@ func (s *Service) computeUserBoard(day time.Time, users []apiUser, usage []apiUs
 	}
 	board.Suspicious = suspicious
 	return board
+}
+
+// UserTrends 计算所选日期所在月的当月趋势：每日累计总用户数 + 每日消费用户数。
+// 每日消费用户数按「按用户拆分」聚合接口逐日统计（并发），并缓存整月结果为 trendCacheTTL。
+func (s *Service) UserTrends(date string) (*UserTrend, error) {
+	day, err := s.parseDay(date)
+	if err != nil {
+		return nil, err
+	}
+	monthKey := day.Format("2006-01")
+	s.cacheMu.Lock()
+	if e, ok := s.utrendC[monthKey]; ok && e.item != nil && time.Now().Before(e.exp) {
+		cached := e.item
+		s.cacheMu.Unlock()
+		return cached, nil
+	}
+	s.cacheMu.Unlock()
+
+	if err := s.ensureLogin(); err != nil {
+		return nil, fmt.Errorf("登录失败: %w", err)
+	}
+	users, err := s.fetchUsers()
+	if err != nil {
+		return nil, err
+	}
+	out := &UserTrend{Date: day.Format(dateLayout)}
+	days := s.monthDays(day)
+
+	createdDays := make([]time.Time, 0, len(users))
+	for _, u := range users {
+		if cd, ok := s.parseDate(u.CreatedAt); ok {
+			createdDays = append(createdDays, cd)
+		}
+	}
+
+	// 每日消费用户数：按天并发查询「按用户拆分」聚合结果。
+	paying := make([]int, len(days))
+	if len(days) > 0 {
+		workers := 6
+		if workers > len(days) {
+			workers = len(days)
+		}
+		jobs := make(chan int)
+		var wg sync.WaitGroup
+		var errMu sync.Mutex
+		var firstErr error
+		for w := 0; w < workers; w++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				for i := range jobs {
+					n, e := s.fetchPayingUserCount(days[i].Format(dateLayout))
+					if e != nil {
+						errMu.Lock()
+						if firstErr == nil {
+							firstErr = e
+						}
+						errMu.Unlock()
+						continue
+					}
+					paying[i] = n
+				}
+			}()
+		}
+		for i := range days {
+			jobs <- i
+		}
+		close(jobs)
+		wg.Wait()
+		if firstErr != nil {
+			return nil, firstErr
+		}
+	}
+
+	for i, d := range days {
+		key := d.Format(dateLayout)
+		total := 0
+		for _, cd := range createdDays {
+			if !cd.After(d) {
+				total++
+			}
+		}
+		out.MonthTotalUsers = append(out.MonthTotalUsers, DayValue{Date: key, Value: total})
+		out.MonthPayingUsers = append(out.MonthPayingUsers, DayValue{Date: key, Value: paying[i]})
+	}
+
+	s.cacheMu.Lock()
+	s.utrendC[monthKey] = utrendCacheEntry{item: out, exp: time.Now().Add(trendCacheTTL)}
+	s.cacheMu.Unlock()
+	return out, nil
 }
 
 // activitySuspicious 判断用户是否「无活跃或仅注册当天活跃」。

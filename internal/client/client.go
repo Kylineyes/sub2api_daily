@@ -197,8 +197,13 @@ func isRetryable(err error) bool {
 		strings.Contains(s, "timeout") || strings.Contains(s, "请求失败")
 }
 
-// GetAllItems 并发拉取分页接口的全部条目（原始 JSON）。
+// GetAllItems 并发拉取分页接口的全部条目（原始 JSON），默认并发 4。
 func (c *Client) GetAllItems(path string, query url.Values, pageSize int) ([]json.RawMessage, error) {
+	return c.GetAllItemsConcurrency(path, query, pageSize, 4)
+}
+
+// GetAllItemsConcurrency 以指定并发度拉取分页接口的全部条目（原始 JSON）。
+func (c *Client) GetAllItemsConcurrency(path string, query url.Values, pageSize, maxWorkers int) ([]json.RawMessage, error) {
 	if pageSize <= 0 {
 		pageSize = 100
 	}
@@ -215,7 +220,10 @@ func (c *Client) GetAllItems(path string, query url.Values, pageSize int) ([]jso
 	totalPages := first.Pages
 	results := make([][]json.RawMessage, totalPages)
 	results[0] = first.Items
-	workers := 4
+	workers := maxWorkers
+	if workers <= 0 {
+		workers = 4
+	}
 	if workers > totalPages-1 {
 		workers = totalPages - 1
 	}

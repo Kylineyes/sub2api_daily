@@ -158,3 +158,87 @@ function renderTrendsError() {
   if (grid) { grid.innerHTML = ""; }
   destroyCharts();
 }
+// ===== 用户变更面板：当月趋势折线 =====
+var userTrendCharts = [];
+
+// destroyUserTrendCharts 销毁当月趋势图实例，避免重复渲染。
+function destroyUserTrendCharts() {
+  for (var i = 0; i < userTrendCharts.length; i++) {
+    try { userTrendCharts[i].destroy(); } catch (e) {}
+  }
+  userTrendCharts = [];
+}
+
+// drawUserTrendChart 绘制单条当月折线（points 为 [{date,value}]，横轴取 MM-DD）。
+function drawUserTrendChart(canvasId, points, color, label) {
+  var canvas = document.getElementById(canvasId);
+  if (!canvas || typeof Chart === "undefined") { return; }
+  var labels = [];
+  var values = [];
+  for (var i = 0; i < points.length; i++) {
+    labels.push(String(points[i].date).slice(5));
+    values.push(Number(points[i].value || 0));
+  }
+  var chart = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: {
+      labels: labels,
+      datasets: [{
+        data: values,
+        borderColor: color,
+        backgroundColor: color,
+        borderWidth: 2,
+        pointRadius: values.length <= 2 ? CHART_POINT_RADIUS : 0,
+        tension: 0.25,
+        fill: false
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          mode: "index",
+          intersect: false,
+          displayColors: false,
+          callbacks: {
+            title: function (items) { return items.length ? items[0].label : ""; },
+            label: function (ctx) {
+              return label + "：" + Number(ctx.parsed.y).toLocaleString("zh-CN");
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: {
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 10,
+            font: { size: CHART_Y_TICK_FONT }
+          }
+        },
+        y: { beginAtZero: true, ticks: { font: { size: CHART_Y_TICK_FONT } } }
+      }
+    }
+  });
+  userTrendCharts.push(chart);
+}
+
+// renderUserTrends 渲染「用户变更」面板的当月趋势（总用户累计、每日消费用户）。
+function renderUserTrends(data) {
+  destroyUserTrendCharts();
+  var tu = (data && data.month_total_users) ? data.month_total_users : [];
+  var pu = (data && data.month_paying_users) ? data.month_paying_users : [];
+  drawUserTrendChart("chart-month-users", tu, "#4f46e5", "总用户数");
+  drawUserTrendChart("chart-daily-paying", pu, "#128a4f", "消费用户数");
+}
+
+// renderUserTrendsError 清空当月趋势图。
+function renderUserTrendsError() {
+  destroyUserTrendCharts();
+}

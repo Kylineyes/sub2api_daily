@@ -25,6 +25,7 @@ type Service struct {
 	cacheMu sync.Mutex
 	usersC  usersCacheEntry
 	usageC  map[string]usageCacheEntry
+	utrendC map[string]utrendCacheEntry
 }
 
 // New 创建看板服务。
@@ -38,10 +39,11 @@ func New(cfg *config.Config) (*Service, error) {
 		loc = time.FixedZone("CST", 8*3600)
 	}
 	return &Service{
-		cfg:    cfg,
-		cli:    cli,
-		loc:    loc,
-		usageC: make(map[string]usageCacheEntry),
+		cfg:     cfg,
+		cli:     cli,
+		loc:     loc,
+		usageC:  make(map[string]usageCacheEntry),
+		utrendC: make(map[string]utrendCacheEntry),
 	}, nil
 }
 
@@ -141,6 +143,60 @@ func (s *Service) fetchUsage(date string) ([]apiUsage, error) {
 	s.usageC[date] = usageCacheEntry{items: out, exp: time.Now().Add(cacheTTL)}
 	s.cacheMu.Unlock()
 	return out, nil
+}
+
+// fetchPayingUserCount 统计某一天的消费用户数（当日 actual_cost>=1 且非黑名单的去重用户）。
+// 采用「按用户拆分」聚合接口（单日一次请求），避免拉取全量明细。
+func (s *Service) fetchPayingUserCount(day string) (int, error) {
+	q := url.Values{}
+	q.Set("start_date", day)
+	q.Set("end_date", day)
+	q.Set("limit", "200")
+	data, err := s.cli.GetData(apiPathAdminUserBreakdown, q)
+	if err != nil {
+		return 0, err
+	}
+	var resp struct {
+		Users []struct {
+			UserID     int64   `json:"user_id"`
+			Email      string  `json:"email"`
+			ActualCost float64 `json:"actual_cost"`
+		} `json:"users"`
+	}
+	if err := json.Unmarshal(data, &resp); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, u := range resp.Users {
+		if s.cfg.IsBlacklisted(u.UserID, u.Email) {
+			continue
+		}
+		if u.ActualCost >= payingUserThreshold {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// monthDays 返回所选日期所在月需展示的日期序列：
+// 过去的月份为整月，当月为 1 号至今天，未来月份为空。
+func (s *Service) monthDays(day time.Time) []time.Time {
+	monthStart := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, s.loc)
+	monthEnd := monthStart.AddDate(0, 1, -1)
+	now := time.Now().In(s.loc)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, s.loc)
+	if monthStart.After(todayStart) {
+		return nil
+	}
+	last := monthEnd
+	if monthEnd.After(todayStart) {
+		last = todayStart
+	}
+	days := make([]time.Time, 0, last.Day())
+	for d := monthStart; !d.After(last); d = d.AddDate(0, 0, 1) {
+		days = append(days, d)
+	}
+	return days
 }
 
 // usageTotals 查询区间内的实际计费总额。

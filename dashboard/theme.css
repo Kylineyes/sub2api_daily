@@ -170,6 +170,10 @@ table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
   display:grid;grid-template-columns:repeat(3,1fr);
   gap:var(--s-4);padding:var(--s-4) var(--s-5);
 }
+.chart-grid--2{
+  grid-template-columns:repeat(2,1fr);
+  border-top:1px solid var(--c-border);
+}
 .chart-card{
   border:1px solid var(--c-border);border-radius:var(--r-md);
   padding:var(--s-3);background:var(--c-surface-2);
@@ -193,5 +197,5 @@ table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
   .usercols-left{border-right:none;border-bottom:1px solid var(--c-border)}
   .topcols{grid-template-columns:1fr}
   .topcol{border-right:none;border-bottom:1px solid var(--c-border)}
-  .chart-grid{grid-template-columns:1fr}
+  .chart-grid,.chart-grid--2{grid-template-columns:1fr}
 }

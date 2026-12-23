@@ -24,6 +24,11 @@
 - 判定条件（需全部满足）：状态启用；非管理员；`total_recharged == 0` 且无有效充值订单或正向入账；`last_active_at` 为空或与 `created_at` 同日；邮箱后缀不在 `config.yaml` 的 `email_suffix_whitelist` 内；不在黑名单。
 - 展示：单列单表，三列「用户 ID、账号、注册时间」，按 `created_at` 倒序，最多 10 条，右上角显示命中总人数。
 
+下方两张当月折线（口径如下）：
+
+- 当月总用户数（累计）：所选日期所在月每日「`created_at` 截至当日」的累计注册用户数。
+- 每日消费用户数：所选日期所在月每日「当日 `actual_cost ≥ 1` 的去重用户数」，剔除黑名单；逐日经「按用户拆分」聚合接口统计，整月结果缓存。
+
 ## 3. 金额变更
 
 五个指标，均排除黑名单用户：
@@ -57,6 +62,7 @@
 看板服务 `cmd/dashboard`，监听地址由 `config.yaml` 的 `host`/`port` 决定（默认 `127.0.0.1:8088`，`--addr` 可临时覆盖）；出站请求走 `proxy`：
 
 - `GET /api/dashboard/user-changes?date=YYYY-MM-DD`
+- `GET /api/dashboard/user-trends?date=YYYY-MM-DD`（用户变更面板当月趋势）
 - `GET /api/dashboard/amount-changes?date=YYYY-MM-DD`
 - `GET /api/dashboard/consumption-top?date=YYYY-MM-DD`
 - `GET /api/dashboard/model-trends?date=YYYY-MM-DD`

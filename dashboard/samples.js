@@ -63,3 +63,14 @@ var SAMPLE_TRENDS = (function () {
     series: [s1, s2, s3]
   };
 })();
+// 用户变更当月趋势示例：总用户累计与每日消费用户。
+(function () {
+  var tu = [], pu = [];
+  for (var d = 1; d <= 18; d++) {
+    var ds = "2026-12-" + ("0" + d).slice(-2);
+    tu.push({ date: ds, value: 12300 + d * 10 });
+    pu.push({ date: ds, value: 20 + (d % 7) * 3 });
+  }
+  SAMPLE.month_total_users = tu;
+  SAMPLE.month_paying_users = pu;
+})();
