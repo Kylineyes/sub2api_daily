@@ -31,10 +31,12 @@ func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 		return nil, err
 	}
 	userEmail := make(map[int64]string, len(users))
+	blackIDs := make(IDSet)
 	currentBalance := 0.0
 	for _, u := range users {
 		userEmail[u.ID] = u.Email
 		if s.cfg.IsBlacklisted(u.ID, u.Email) {
+			blackIDs[u.ID] = true
 			continue
 		}
 		currentBalance += u.Balance
@@ -129,6 +131,35 @@ func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 		key := d.Format(dateLayout)
 		cumBilling += billingByDay[key]
 		out.MonthBilling = append(out.MonthBilling, DayValueF{Date: key, Value: cumBilling})
+	}
+
+	// 当月累计充值（余额兑换码入账，剔除黑名单，口径与「当月充值总金额」一致）。
+	if len(monthDays) > 0 {
+		codes, err := s.fetchUsedBalanceCodes()
+		if err != nil {
+			return nil, err
+		}
+		monthStart := monthDays[0]
+		rechargeByDay := make(map[string]float64)
+		for _, c := range codes {
+			if c.UsedBy != nil && blackIDs[*c.UsedBy] {
+				continue
+			}
+			if c.UsedAt == nil || *c.UsedAt == "" {
+				continue
+			}
+			cd, ok := s.parseDate(*c.UsedAt)
+			if !ok || cd.Before(monthStart) || cd.After(day) {
+				continue
+			}
+			rechargeByDay[cd.Format(dateLayout)] += c.Value
+		}
+		cumRecharge := 0.0
+		for _, d := range monthDays {
+			key := d.Format(dateLayout)
+			cumRecharge += rechargeByDay[key]
+			out.MonthRecharge = append(out.MonthRecharge, DayValueF{Date: key, Value: cumRecharge})
+		}
 	}
 
 	// 近 30 天残留余额：以当前余额为终点，按每日「入账 − 计费」净变动回推。

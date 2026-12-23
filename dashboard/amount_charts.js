@@ -83,7 +83,11 @@ function renderAmountTrends(data) {
   var day = (data && data.day_billing) ? data.day_billing.slice(0, cutoff + 1) : [];
   drawAmountLine("chart-day-billing", HOUR_LABELS.slice(0, cutoff + 1), day, "#b45309", "计费金额");
   var mb = toMoneySeries((data && data.month_billing) ? data.month_billing : []);
-  drawAmountLine("chart-month-billing", mb.labels, mb.values, "#4f46e5", "累计计费");
+  var mr = toMoneySeries((data && data.month_recharge) ? data.month_recharge : []);
+  drawAmountLine2("chart-month-billing", mb.labels, [
+    { label: "当月计费总金额", color: "#4f46e5", values: mb.values },
+    { label: "当月充值总金额", color: "#128a4f", values: mr.values }
+  ]);
   var bal = toMoneySeries((data && data.balance_30d) ? data.balance_30d : []);
   drawAmountLine("chart-month-balance", bal.labels, bal.values, "#128a4f", "残留总金额");
 }
@@ -91,4 +95,63 @@ function renderAmountTrends(data) {
 // renderAmountTrendsError 清空金额趋势图。
 function renderAmountTrendsError() {
   destroyAmountTrendCharts();
+}
+// drawAmountLine2 绘制多条金额折线（如当月计费与当月充值），显示图例。
+function drawAmountLine2(canvasId, labels, seriesList) {
+  var canvas = document.getElementById(canvasId);
+  if (!canvas || typeof Chart === "undefined") { return; }
+  var datasets = [];
+  for (var i = 0; i < seriesList.length; i++) {
+    var s = seriesList[i];
+    datasets.push({
+      label: s.label,
+      data: s.values,
+      borderColor: s.color,
+      backgroundColor: s.color,
+      borderWidth: 2,
+      pointRadius: s.values.length <= 2 ? CHART_POINT_RADIUS : 0,
+      tension: 0.25,
+      fill: false
+    });
+  }
+  var chart = new Chart(canvas.getContext("2d"), {
+    type: "line",
+    data: { labels: labels, datasets: datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: true, position: "top", labels: { boxWidth: 10, font: { size: CHART_Y_TICK_FONT } } },
+        tooltip: {
+          mode: "index",
+          intersect: false,
+          displayColors: true,
+          callbacks: {
+            title: function (items) { return items.length ? items[0].label : ""; },
+            label: function (ctx) {
+              return ctx.dataset.label + "：¥" + Number(ctx.parsed.y).toLocaleString("zh-CN", {
+                minimumFractionDigits: 2, maximumFractionDigits: 2
+              });
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: CHART_Y_TICK_FONT } }
+        },
+        y: {
+          beginAtZero: false,
+          ticks: {
+            font: { size: CHART_Y_TICK_FONT },
+            callback: function (v) { return "¥" + Number(v).toLocaleString("zh-CN"); }
+          }
+        }
+      }
+    }
+  });
+  amountTrendCharts.push(chart);
 }

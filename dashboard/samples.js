@@ -85,11 +85,13 @@ var AMOUNT_TRENDS_SAMPLE = (function () {
     acc += (h < 6 ? 0 : 8 + (h % 5));
     day.push(Math.round(acc * 100) / 100);
   }
-  var mb = [], bal = [], cum = 0, b = 20000;
+  var mb = [], mr = [], bal = [], cum = 0, rc = 0, b = 20000;
   for (var d = 1; d <= 18; d++) {
     var ds = "2026-12-" + ("0" + d).slice(-2);
     cum += 300 + d * 20;
     mb.push({ date: ds, value: Math.round(cum * 100) / 100 });
+    rc += 400 + d * 30;
+    mr.push({ date: ds, value: Math.round(rc * 100) / 100 });
     b += 100 - (300 + d * 20);
     bal.push({ date: ds, value: Math.round(b * 100) / 100 });
   }
@@ -98,6 +100,7 @@ var AMOUNT_TRENDS_SAMPLE = (function () {
     cutoff: 23,
     day_billing: day,
     month_billing: mb,
+    month_recharge: mr,
     balance_30d: bal
   };
 })();
