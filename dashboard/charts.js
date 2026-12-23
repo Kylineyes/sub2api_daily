@@ -232,8 +232,8 @@ function drawUserTrendChart(canvasId, points, color, label) {
 // renderUserTrends 渲染「用户变更」面板的当月趋势（总用户累计、每日消费用户）。
 function renderUserTrends(data) {
   destroyUserTrendCharts();
-  var tu = (data && data.month_total_users) ? data.month_total_users : [];
-  var pu = (data && data.month_paying_users) ? data.month_paying_users : [];
+  var tu = (data && data.total_users_series) ? data.total_users_series : [];
+  var pu = (data && data.paying_users_series) ? data.paying_users_series : [];
   drawUserTrendChart("chart-month-users", tu, "#4f46e5", "总用户数");
   drawUserTrendChart("chart-daily-paying", pu, "#128a4f", "消费用户数");
 }

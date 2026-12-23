@@ -207,6 +207,25 @@ func (s *Service) monthDays(day time.Time) []time.Time {
 	return days
 }
 
+// lastNDays 返回以 day 为终点（含）向前 n 天的日期序列；day 晚于今天时以今天为终点。
+func (s *Service) lastNDays(day time.Time, n int) []time.Time {
+	if n <= 0 {
+		return nil
+	}
+	now := time.Now().In(s.loc)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, s.loc)
+	end := day
+	if end.After(todayStart) {
+		end = todayStart
+	}
+	start := end.AddDate(0, 0, -(n - 1))
+	days := make([]time.Time, 0, n)
+	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
+		days = append(days, d)
+	}
+	return days
+}
+
 // usageTotals 查询区间内的实际计费总额。
 func (s *Service) usageTotals(start, end string) (float64, error) {
 	q := url.Values{}

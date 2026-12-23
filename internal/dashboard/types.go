@@ -87,13 +87,13 @@ type Board struct {
 	Suspicious      []SuspiciousUser `json:"suspicious"`
 }
 
-// UserTrend 是「用户变更」面板的当月趋势数据。
+// UserTrend 是「用户变更」面板的近 30 天趋势数据。
 type UserTrend struct {
 	Date string `json:"date"`
-	// MonthTotalUsers 是当月每日累计总用户数（1 号至今天/月底）。
-	MonthTotalUsers []DayValue `json:"month_total_users"`
-	// MonthPayingUsers 是当月每日消费用户数（当日 actual_cost>=1 去重、剔除黑名单）。
-	MonthPayingUsers []DayValue `json:"month_paying_users"`
+	// TotalUsersSeries 是近 30 天每日累计总用户数。
+	TotalUsersSeries []DayValue `json:"total_users_series"`
+	// PayingUsersSeries 是近 30 天每日消费用户数（当日 actual_cost>=1 去重、剔除黑名单）。
+	PayingUsersSeries []DayValue `json:"paying_users_series"`
 }
 
 // AmountBoard 是「金额变更」看板数据。

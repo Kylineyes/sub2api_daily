@@ -63,16 +63,20 @@ var SAMPLE_TRENDS = (function () {
     series: [s1, s2, s3]
   };
 })();
-// 用户变更当月趋势示例：总用户累计与每日消费用户。
+// 用户变更近30天趋势示例：总用户累计与每日消费用户。
 (function () {
   var tu = [], pu = [];
-  for (var d = 1; d <= 18; d++) {
-    var ds = "2026-12-" + ("0" + d).slice(-2);
-    tu.push({ date: ds, value: 12300 + d * 10 });
-    pu.push({ date: ds, value: 20 + (d % 7) * 3 });
+  var end = new Date(2026, 11, 18);
+  for (var i = 29; i >= 0; i--) {
+    var dt = new Date(end.getTime());
+    dt.setDate(end.getDate() - i);
+    var ds = dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" + ("0" + dt.getDate()).slice(-2);
+    var idx = 30 - i;
+    tu.push({ date: ds, value: 12200 + idx * 10 });
+    pu.push({ date: ds, value: 18 + (idx % 7) * 3 });
   }
-  SAMPLE.month_total_users = tu;
-  SAMPLE.month_paying_users = pu;
+  SAMPLE.total_users_series = tu;
+  SAMPLE.paying_users_series = pu;
 })();
 // 金额变更趋势示例：当天逐小时累计计费、当月累计计费、当月残留余额。
 var AMOUNT_TRENDS_SAMPLE = (function () {

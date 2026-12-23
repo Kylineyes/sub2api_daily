@@ -92,16 +92,21 @@ func (s *Service) computeUserBoard(day time.Time, users []apiUser, usage []apiUs
 	return board
 }
 
-// UserTrends 计算所选日期所在月的当月趋势：每日累计总用户数 + 每日消费用户数。
-// 每日消费用户数按「按用户拆分」聚合接口逐日统计（并发），并缓存整月结果为 trendCacheTTL。
+// UserTrends 计算「用户变更」面板近 30 天趋势：每日累计总用户数 + 每日消费用户数。
+// 窗口为所选日期（含）向前 30 天；每日消费用户数按「按用户拆分」聚合逐日统计（并发），结果缓存 trendCacheTTL。
 func (s *Service) UserTrends(date string) (*UserTrend, error) {
 	day, err := s.parseDay(date)
 	if err != nil {
 		return nil, err
 	}
-	monthKey := day.Format("2006-01")
+	days := s.lastNDays(day, 30)
+	endKey := day.Format(dateLayout)
+	if len(days) > 0 {
+		endKey = days[len(days)-1].Format(dateLayout)
+	}
+	cacheKey := "u30:" + endKey
 	s.cacheMu.Lock()
-	if e, ok := s.utrendC[monthKey]; ok && e.item != nil && time.Now().Before(e.exp) {
+	if e, ok := s.utrendC[cacheKey]; ok && e.item != nil && time.Now().Before(e.exp) {
 		cached := e.item
 		s.cacheMu.Unlock()
 		return cached, nil
@@ -116,7 +121,6 @@ func (s *Service) UserTrends(date string) (*UserTrend, error) {
 		return nil, err
 	}
 	out := &UserTrend{Date: day.Format(dateLayout)}
-	days := s.monthDays(day)
 
 	createdDays := make([]time.Time, 0, len(users))
 	for _, u := range users {
@@ -172,12 +176,12 @@ func (s *Service) UserTrends(date string) (*UserTrend, error) {
 				total++
 			}
 		}
-		out.MonthTotalUsers = append(out.MonthTotalUsers, DayValue{Date: key, Value: total})
-		out.MonthPayingUsers = append(out.MonthPayingUsers, DayValue{Date: key, Value: paying[i]})
+		out.TotalUsersSeries = append(out.TotalUsersSeries, DayValue{Date: key, Value: total})
+		out.PayingUsersSeries = append(out.PayingUsersSeries, DayValue{Date: key, Value: paying[i]})
 	}
 
 	s.cacheMu.Lock()
-	s.utrendC[monthKey] = utrendCacheEntry{item: out, exp: time.Now().Add(trendCacheTTL)}
+	s.utrendC[cacheKey] = utrendCacheEntry{item: out, exp: time.Now().Add(trendCacheTTL)}
 	s.cacheMu.Unlock()
 	return out, nil
 }
