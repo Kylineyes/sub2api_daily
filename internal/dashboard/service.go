@@ -26,6 +26,7 @@ type Service struct {
 	usersC  usersCacheEntry
 	usageC  map[string]usageCacheEntry
 	utrendC map[string]utrendCacheEntry
+	amtC    map[string]amountCacheEntry
 }
 
 // New 创建看板服务。
@@ -44,6 +45,7 @@ func New(cfg *config.Config) (*Service, error) {
 		loc:     loc,
 		usageC:  make(map[string]usageCacheEntry),
 		utrendC: make(map[string]utrendCacheEntry),
+		amtC:    make(map[string]amountCacheEntry),
 	}, nil
 }
 
@@ -264,6 +266,90 @@ func (s *Service) fetchUsedBalanceCodes() ([]apiRedeemCode, error) {
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// fetchDailyCredits 汇总窗口内各用户余额类入账（balance / admin_balance / affiliate_balance）
+// 按日合计（剔除黑名单用户）。用于把管理员调整、赠送/补偿、退款入账等一并视为“充值”。
+func (s *Service) fetchDailyCredits(users []apiUser, window map[string]time.Time) (map[string]float64, error) {
+	credits := make(map[string]float64)
+	ids := make([]int64, 0, len(users))
+	for _, u := range users {
+		if s.cfg.IsBlacklisted(u.ID, u.Email) {
+			continue
+		}
+		ids = append(ids, u.ID)
+	}
+	if len(ids) == 0 {
+		return credits, nil
+	}
+	credTypes := map[string]bool{"balance": true, "admin_balance": true, "affiliate_balance": true}
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var errMu sync.Mutex
+	var firstErr error
+	jobs := make(chan int64)
+	workers := 12
+	if workers > len(ids) {
+		workers = len(ids)
+	}
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for uid := range jobs {
+				path := fmt.Sprintf("/api/v1/admin/users/%d/balance-history", uid)
+				items, err := s.cli.GetAllItems(path, nil, 100)
+				if err != nil {
+					errMu.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					errMu.Unlock()
+					continue
+				}
+				for _, raw := range items {
+					var rec struct {
+						Type      string  `json:"type"`
+						Value     float64 `json:"value"`
+						UsedAt    *string `json:"used_at"`
+						CreatedAt string  `json:"created_at"`
+					}
+					if json.Unmarshal(raw, &rec) != nil {
+						continue
+					}
+					if !credTypes[rec.Type] {
+						continue
+					}
+					var day time.Time
+					var ok bool
+					if rec.UsedAt != nil && *rec.UsedAt != "" {
+						day, ok = s.parseDate(*rec.UsedAt)
+					} else {
+						day, ok = s.parseDate(rec.CreatedAt)
+					}
+					if !ok {
+						continue
+					}
+					key := day.Format(dateLayout)
+					if _, in := window[key]; !in {
+						continue
+					}
+					mu.Lock()
+					credits[key] += rec.Value
+					mu.Unlock()
+				}
+			}
+		}()
+	}
+	for _, id := range ids {
+		jobs <- id
+	}
+	close(jobs)
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return credits, nil
 }
 
 // userUsageCost 查询单个用户在区间内的实际计费总额。

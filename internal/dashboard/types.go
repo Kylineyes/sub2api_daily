@@ -188,9 +188,15 @@ type usageCacheEntry struct {
 	exp   time.Time
 }
 
-// utrendCacheEntry 是「当月用户趋势」缓存项。
+// utrendCacheEntry 是「近30天用户趋势」缓存项。
 type utrendCacheEntry struct {
 	item *UserTrend
+	exp  time.Time
+}
+
+// amountCacheEntry 是「金额趋势」缓存项。
+type amountCacheEntry struct {
+	item *AmountTrends
 	exp  time.Time
 }
 
