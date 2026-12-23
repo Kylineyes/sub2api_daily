@@ -130,6 +130,8 @@ func main() {
 
 	fileServer := http.FileServer(http.Dir(*dir))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		// 静态资源禁用缓存，避免浏览器持有旧版 JS/CSS 导致看板显示异常。
+		w.Header().Set("Cache-Control", "no-store, must-revalidate")
 		if r.URL.Path == "/" {
 			http.ServeFile(w, r, filepath.Join(*dir, "user-changes-today.html"))
 			return
