@@ -1,0 +1,17 @@
+# 看板服务 docker-compose 模板（随发布包提供）。
+# 使用前：将 config.example.yaml 复制为 config.yaml 并填写站点地址与管理员账号（config.yaml 含敏感信息，勿提交）。
+services:
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sub2api-daily:latest
+    container_name: sub2api-dashboard
+    restart: unless-stopped
+    ports:
+      - "8088:8088"
+    volumes:
+      # 挂载本地配置（只读）；容器内监听 0.0.0.0:8088 以便端口映射可达
+      - ./config.yaml:/app/config.yaml:ro
+    environment:
+      - TZ=Asia/Shanghai

@@ -60,6 +60,8 @@ jobs:
           cp README.md "out/${PKG}/"
           cp -r dashboard "out/${PKG}/dashboard"
           if [ -d docs ]; then cp -r docs "out/${PKG}/docs"; fi
+          # Docker 相关仅随 linux 产物附带（Docker 运行 linux 容器）
+          if [ "${GOOS}" = "linux" ]; then cp Dockerfile docker-compose.yaml "out/${PKG}/"; fi
           if [ "${{ matrix.archive }}" = "zip" ]; then
             if ! command -v zip >/dev/null 2>&1; then
               sudo apt-get update && sudo apt-get install -y zip

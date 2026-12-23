@@ -46,6 +46,46 @@ go run ./cmd/crawler --config config.yaml --out data
 
 推送 `v*` 标签由 GitHub Actions 生成 linux/windows amd64 发布包；解压后二进制位于 `bin/` 目录，需与 `dashboard/` 静态目录同级运行。
 
+## Docker 部署（使用 GitHub 发布产物）
+
+发布包内附带 `Dockerfile` 与 `docker-compose.yaml`（随 **linux** 产物提供，Docker 运行 linux 容器）。
+
+1. 从 GitHub Releases 下载 linux 产物：
+   - 浏览器打开 https://github.com/Kylineyes/sub2api_daily/releases ，下载 `sub2api_daily_vX.Y.Z_linux_amd64.tar.gz`；
+   - 或命令行（需 gh）：
+     ```bash
+     gh release download vX.Y.Z --repo Kylineyes/sub2api_daily --pattern "sub2api_daily_*_linux_amd64.tar.gz"
+     ```
+
+2. 解压并进入目录：
+   ```bash
+   tar -xzf sub2api_daily_vX.Y.Z_linux_amd64.tar.gz
+   cd sub2api_daily_vX.Y.Z_linux_amd64
+   ```
+   包内含：`bin/dashboard`、`bin/crawler`、`dashboard/`、`docs/`、`config.example.yaml`、`README.md`、`Dockerfile`、`docker-compose.yaml`。
+
+3. 准备配置（含账号密码，勿提交）：
+   ```bash
+   cp config.example.yaml config.yaml
+   # 编辑 config.yaml：base_url / account / password / host / port / http_auth_* 等
+   ```
+   容器内监听地址由启动参数固定为 `0.0.0.0:8088`（以 `--addr` 为准），`config.yaml` 的 host/port 不改变容器内监听。
+
+4. 构建并启动容器：
+   ```bash
+   docker compose up -d --build
+   ```
+
+5. 访问：`http://<宿主机IP>:8088/`（若 `config.yaml` 配置了 `http_auth_password`，需 HTTP Basic 认证）。
+
+6. 日志与停止：
+   ```bash
+   docker compose logs -f
+   docker compose down
+   ```
+
+说明：`Dockerfile` 直接使用发布包中已编译好的 linux 二进制，不在容器内编译；`config.yaml` 通过挂载只读注入容器。
+
 ## 目录结构
 
 ```
@@ -61,5 +101,7 @@ sub2api_daily/
   .github/workflows/  # GitHub Actions：打 v* tag 发布 linux/windows amd64 产物
   AGENTS.md           # 工程实施规范
   HANDOFF.md          # 交接文档
+  Dockerfile          # 容器镜像定义（随 linux 发布产物附带）
+  docker-compose.yaml # 容器编排模板（随 linux 发布产物附带）
   go.mod / go.sum
 ```
