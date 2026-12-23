@@ -22,3 +22,23 @@ func TestTrendCutoff(t *testing.T) {
 		t.Fatalf("未来日期截止小时=%d，期望 %d", got, cutoffNoData)
 	}
 }
+
+// TestRankModelsByCost 覆盖按实际计费金额降序选模型，以及同额时按模型名升序。
+func TestRankModelsByCost(t *testing.T) {
+	aggs := map[string]*modelHourAgg{
+		"pricey": {totalTokens: 10, totalCost: 50.0},
+		"zeta":   {totalTokens: 900, totalCost: 10.0},
+		"alpha":  {totalTokens: 800, totalCost: 10.0},
+		"cheap":  {totalTokens: 5000, totalCost: 1.0},
+	}
+	got := rankModelsByCost(aggs)
+	want := []string{"pricey", "alpha", "zeta"}
+	if len(got) != len(want) {
+		t.Fatalf("模型数量=%d，期望 %d（实际=%v）", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("第 %d 个=%q，期望 %q（实际=%v）", i+1, got[i], want[i], got)
+		}
+	}
+}

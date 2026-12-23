@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// ModelTrends 计算当日 token 消耗 topN 模型的逐小时累计序列。
+// ModelTrends 计算当日实际计费金额 topN 模型的逐小时累计序列（不剔除黑名单）。
 func (s *Service) ModelTrends(date string) (*ModelTrends, error) {
 	day, err := s.parseDay(date)
 	if err != nil {
@@ -36,37 +36,22 @@ func (s *Service) ModelTrends(date string) (*ModelTrends, error) {
 			aggs[u.Model] = agg
 		}
 		agg.totalTokens += tokens
+		agg.totalCost += u.ActualCost
 		agg.requests[hour]++
 		agg.tokens[hour] += tokens
 		agg.cost[hour] += u.ActualCost
 	}
 
-	type ranked struct {
-		model  string
-		tokens int64
-	}
-	var list []ranked
-	for m, a := range aggs {
-		list = append(list, ranked{model: m, tokens: a.totalTokens})
-	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].tokens != list[j].tokens {
-			return list[i].tokens > list[j].tokens
-		}
-		return list[i].model < list[j].model
-	})
-	if len(list) > topLimit {
-		list = list[:topLimit]
-	}
+	names := rankModelsByCost(aggs)
 
 	out := &ModelTrends{
 		Date:   day.Format(dateLayout),
 		Cutoff: s.trendCutoff(day),
 	}
-	for _, r := range list {
-		a := aggs[r.model]
+	for _, name := range names {
+		a := aggs[name]
 		series := ModelTrendSeries{
-			Model:      r.model,
+			Model:      name,
 			Requests:   make([]int64, hoursPerDay),
 			Tokens:     make([]int64, hoursPerDay),
 			ActualCost: make([]float64, hoursPerDay),
@@ -82,10 +67,37 @@ func (s *Service) ModelTrends(date string) (*ModelTrends, error) {
 			series.Tokens[h] = ct
 			series.ActualCost[h] = cc
 		}
-		out.Models = append(out.Models, r.model)
+		out.Models = append(out.Models, name)
 		out.Series = append(out.Series, series)
 	}
 	return out, nil
+}
+
+// rankModelsByCost 按当日实际计费金额降序返回模型名（金额相同按名称升序），最多 topLimit 个。
+// 与「当天消费Top·模型Top3」同一选择口径；仅决定折线图展示哪些模型。
+func rankModelsByCost(aggs map[string]*modelHourAgg) []string {
+	type ranked struct {
+		model string
+		cost  float64
+	}
+	list := make([]ranked, 0, len(aggs))
+	for m, a := range aggs {
+		list = append(list, ranked{model: m, cost: a.totalCost})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].cost != list[j].cost {
+			return list[i].cost > list[j].cost
+		}
+		return list[i].model < list[j].model
+	})
+	if len(list) > topLimit {
+		list = list[:topLimit]
+	}
+	names := make([]string, len(list))
+	for i, r := range list {
+		names[i] = r.model
+	}
+	return names
 }
 
 // trendCutoff 返回序列应展示到的最后小时：过去=23，今天=当前小时，未来=-1。

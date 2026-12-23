@@ -153,6 +153,7 @@ type usageCacheEntry struct {
 // modelHourAgg 是单个模型按小时聚合的中间结果。
 type modelHourAgg struct {
 	totalTokens int64
+	totalCost   float64
 	requests    [hoursPerDay]int64
 	tokens      [hoursPerDay]int64
 	cost        [hoursPerDay]float64
