@@ -1,4 +1,4 @@
-// 加载层：依次请求四个看板接口，渲染并维护加载状态。
+// 加载层：依次请求各看板接口，渲染并维护加载状态。
 var loadSeq = 0;
 var loadAbort = null;
 
@@ -33,7 +33,7 @@ function fetchBoard(url, isFile, seq, signal, onData, onError, sample) {
     });
 }
 
-// loadAll 依次加载用户、金额、消费 Top、趋势四个看板。
+// loadAll 顺序加载各看板（用户、金额、消费Top、额度趋势、金额趋势、用户趋势）。
 function loadAll(date) {
   var isFile = window.location.protocol === "file:";
   var seq = ++loadSeq;
@@ -45,36 +45,36 @@ function loadAll(date) {
   var q = "?date=" + encodeURIComponent(date);
   setBadge("加载中…");
 
-  fetchBoard("/api/dashboard/user-changes" + q, isFile, seq, signal,
-    renderUser, renderUserError, SAMPLE)
-    .then(function (ru) {
-      return fetchBoard("/api/dashboard/amount-changes" + q, isFile, seq, signal,
-        renderAmount, renderAmountError, AMOUNT_SAMPLE)
-        .then(function (ra) {
-          return fetchBoard("/api/dashboard/consumption-top" + q, isFile, seq, signal,
-            renderTop, renderTopError, SAMPLE_TOP)
-            .then(function (rtop) {
-              return fetchBoard("/api/dashboard/model-trends" + q, isFile, seq, signal,
-                renderTrends, renderTrendsError, SAMPLE_TRENDS)
-                .then(function (rt) {
-                  return fetchBoard("/api/dashboard/user-trends" + q, isFile, seq, signal,
-                    renderUserTrends, renderUserTrendsError, SAMPLE)
-                    .then(function (rut) {
-                      if (seq !== loadSeq) { return; }
-                      var realCount = (ru.real ? 1 : 0) + (ra.real ? 1 : 0) +
-                        (rtop.real ? 1 : 0) + (rt.real ? 1 : 0) + (rut.real ? 1 : 0);
-                      if (realCount === 5) {
-                        setBadge("真实数据");
-                      } else if (realCount === 0) {
-                        setBadge(isFile ? "示例数据" : "无法连接");
-                      } else {
-                        setBadge("部分数据");
-                      }
-                    });
-                });
-            });
-        });
+  var steps = [
+    { url: "/api/dashboard/user-changes", onData: renderUser, onErr: renderUserError, sample: SAMPLE },
+    { url: "/api/dashboard/amount-changes", onData: renderAmount, onErr: renderAmountError, sample: AMOUNT_SAMPLE },
+    { url: "/api/dashboard/consumption-top", onData: renderTop, onErr: renderTopError, sample: SAMPLE_TOP },
+    { url: "/api/dashboard/model-trends", onData: renderTrends, onErr: renderTrendsError, sample: SAMPLE_TRENDS },
+    { url: "/api/dashboard/amount-trends", onData: renderAmountTrends, onErr: renderAmountTrendsError, sample: AMOUNT_TRENDS_SAMPLE },
+    { url: "/api/dashboard/user-trends", onData: renderUserTrends, onErr: renderUserTrendsError, sample: SAMPLE }
+  ];
+  var results = [];
+  var chain = Promise.resolve();
+  steps.forEach(function (st) {
+    chain = chain.then(function () {
+      return fetchBoard(st.url + q, isFile, seq, signal, st.onData, st.onErr, st.sample)
+        .then(function (r) { results.push(r.real); });
     });
+  });
+  chain.then(function () {
+    if (seq !== loadSeq) { return; }
+    var realCount = 0;
+    for (var i = 0; i < results.length; i++) {
+      if (results[i]) { realCount++; }
+    }
+    if (realCount === steps.length) {
+      setBadge("真实数据");
+    } else if (realCount === 0) {
+      setBadge(isFile ? "示例数据" : "无法连接");
+    } else {
+      setBadge("部分数据");
+    }
+  });
 }
 
 document.addEventListener("DOMContentLoaded", function () {

@@ -74,3 +74,26 @@ var SAMPLE_TRENDS = (function () {
   SAMPLE.month_total_users = tu;
   SAMPLE.month_paying_users = pu;
 })();
+// 金额变更趋势示例：当天逐小时累计计费、当月累计计费、当月残留余额。
+var AMOUNT_TRENDS_SAMPLE = (function () {
+  var day = [], acc = 0;
+  for (var h = 0; h < 24; h++) {
+    acc += (h < 6 ? 0 : 8 + (h % 5));
+    day.push(Math.round(acc * 100) / 100);
+  }
+  var mb = [], bal = [], cum = 0, b = 20000;
+  for (var d = 1; d <= 18; d++) {
+    var ds = "2026-12-" + ("0" + d).slice(-2);
+    cum += 300 + d * 20;
+    mb.push({ date: ds, value: Math.round(cum * 100) / 100 });
+    b += 100 - (300 + d * 20);
+    bal.push({ date: ds, value: Math.round(b * 100) / 100 });
+  }
+  return {
+    date: "2026-12-18",
+    cutoff: 23,
+    day_billing: day,
+    month_billing: mb,
+    month_balance: bal
+  };
+})();

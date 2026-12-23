@@ -174,6 +174,7 @@ table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
   grid-template-columns:repeat(2,1fr);
   border-top:1px solid var(--c-border);
 }
+.chart-grid--sep{border-top:1px solid var(--c-border)}
 .chart-card{
   border:1px solid var(--c-border);border-radius:var(--r-md);
   padding:var(--s-3);background:var(--c-surface-2);

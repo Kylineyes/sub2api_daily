@@ -52,10 +52,29 @@ type SuspiciousUser struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// DayValue 是某一天的单值点（用于当月趋势折线）。
+// DayValue 是某一天的单值点（用于当月趋势折线，整数值）。
 type DayValue struct {
 	Date  string `json:"date"`
 	Value int    `json:"value"`
+}
+
+// DayValueF 是某一天的单值点（金额等浮点值）。
+type DayValueF struct {
+	Date  string  `json:"date"`
+	Value float64 `json:"value"`
+}
+
+// AmountTrends 是「金额变更」面板的趋势数据。
+type AmountTrends struct {
+	Date string `json:"date"`
+	// Cutoff 是当天逐小时序列展示到的最后小时。
+	Cutoff int `json:"cutoff"`
+	// DayBilling 是所选日期逐小时累计计费金额（剔除黑名单）。
+	DayBilling []float64 `json:"day_billing"`
+	// MonthBilling 是当月每日累计计费总金额（剔除黑名单）。
+	MonthBilling []DayValueF `json:"month_billing"`
+	// MonthBalance 是当月每日用户残留总金额（近似回推；非当月为空）。
+	MonthBalance []DayValueF `json:"month_balance"`
 }
 
 // Board 是「用户变更」看板数据。

@@ -102,6 +102,20 @@
           <div class="metric-value" id="amt-balance-total">--</div>
         </div>
       </div>
+      <div class="chart-grid chart-grid--sep" id="amount-chart-grid">
+        <div class="chart-card">
+          <div class="chart-title">当天计费金额（累计）</div>
+          <div class="chart-box"><canvas id="chart-day-billing"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">当月计费总金额（累计）</div>
+          <div class="chart-box"><canvas id="chart-month-billing"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-title">当月用户残留总金额（近似）</div>
+          <div class="chart-box"><canvas id="chart-month-balance"></canvas></div>
+        </div>
+      </div>
     </section>
 
     <!-- 当天消费Top：模型 Top3 / 用户 Top3 -->
@@ -158,6 +172,7 @@
   <script src="samples.js"></script>
   <script src="render.js"></script>
   <script src="charts.js"></script>
+  <script src="amount_charts.js"></script>
   <script src="export.js"></script>
   <script src="app.js"></script>
 </body>

@@ -98,6 +98,21 @@ func main() {
 		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "message": "success", "data": top})
 	})
 
+	mux.HandleFunc("/api/dashboard/amount-trends", func(w http.ResponseWriter, r *http.Request) {
+		date := r.URL.Query().Get("date")
+		if date == "" {
+			date = time.Now().Format("2006-01-02")
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		trend, err := svc.AmountTrends(date)
+		if err != nil {
+			w.WriteHeader(http.StatusBadGateway)
+			_ = json.NewEncoder(w).Encode(map[string]any{"code": 1, "message": err.Error()})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"code": 0, "message": "success", "data": trend})
+	})
+
 	mux.HandleFunc("/api/dashboard/user-trends", func(w http.ResponseWriter, r *http.Request) {
 		date := r.URL.Query().Get("date")
 		if date == "" {

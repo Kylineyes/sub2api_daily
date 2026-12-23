@@ -43,6 +43,12 @@
 
 剔除方式：计费按「全站合计 − 黑名单用户用量」计算；充值与残留金额按用户过滤。
 
+下方三张折线：
+
+- 当天计费金额（累计）：所选日期逐小时累计计费金额。
+- 当月计费总金额（累计）：所选日期所在月按日累计计费金额。
+- 当月用户残留总金额（近似）：以当前余额为基准、按每日「充值 − 计费」净变动回推每日残留余额；无历史余额快照接口，故为近似值，且仅当月可展示。
+
 ## 4. 当天消费Top
 
 左右两表（`.topcols`），均按所选日期 `actual_cost` 倒序取前 3，排除黑名单：
@@ -64,6 +70,7 @@
 - `GET /api/dashboard/user-changes?date=YYYY-MM-DD`
 - `GET /api/dashboard/user-trends?date=YYYY-MM-DD`（用户变更面板当月趋势）
 - `GET /api/dashboard/amount-changes?date=YYYY-MM-DD`
+- `GET /api/dashboard/amount-trends?date=YYYY-MM-DD`（金额变更面板趋势）
 - `GET /api/dashboard/consumption-top?date=YYYY-MM-DD`
 - `GET /api/dashboard/model-trends?date=YYYY-MM-DD`
 - `GET /api/health`；`/` 提供看板静态页

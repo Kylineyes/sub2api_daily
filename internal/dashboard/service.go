@@ -145,16 +145,16 @@ func (s *Service) fetchUsage(date string) ([]apiUsage, error) {
 	return out, nil
 }
 
-// fetchPayingUserCount 统计某一天的消费用户数（当日 actual_cost>=1 且非黑名单的去重用户）。
-// 采用「按用户拆分」聚合接口（单日一次请求），避免拉取全量明细。
-func (s *Service) fetchPayingUserCount(day string) (int, error) {
+// fetchDayBreakdown 用「按用户拆分」聚合接口统计某一天：
+// 消费用户数（actual_cost>=1 去重）与计费金额合计（均剔除黑名单）。
+func (s *Service) fetchDayBreakdown(day string) (int, float64, error) {
 	q := url.Values{}
 	q.Set("start_date", day)
 	q.Set("end_date", day)
 	q.Set("limit", "200")
 	data, err := s.cli.GetData(apiPathAdminUserBreakdown, q)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
 	var resp struct {
 		Users []struct {
@@ -164,18 +164,26 @@ func (s *Service) fetchPayingUserCount(day string) (int, error) {
 		} `json:"users"`
 	}
 	if err := json.Unmarshal(data, &resp); err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	n := 0
+	paying := 0
+	billing := 0.0
 	for _, u := range resp.Users {
 		if s.cfg.IsBlacklisted(u.UserID, u.Email) {
 			continue
 		}
+		billing += u.ActualCost
 		if u.ActualCost >= payingUserThreshold {
-			n++
+			paying++
 		}
 	}
-	return n, nil
+	return paying, billing, nil
+}
+
+// fetchPayingUserCount 返回某一天的消费用户数（见 fetchDayBreakdown）。
+func (s *Service) fetchPayingUserCount(day string) (int, error) {
+	n, _, err := s.fetchDayBreakdown(day)
+	return n, err
 }
 
 // monthDays 返回所选日期所在月需展示的日期序列：
