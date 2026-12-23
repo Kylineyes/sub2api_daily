@@ -73,8 +73,8 @@ type AmountTrends struct {
 	DayBilling []float64 `json:"day_billing"`
 	// MonthBilling 是当月每日累计计费总金额（剔除黑名单）。
 	MonthBilling []DayValueF `json:"month_billing"`
-	// MonthBalance 是当月每日用户残留总金额（近似回推；非当月为空）。
-	MonthBalance []DayValueF `json:"month_balance"`
+	// Balance30 是近 30 天每日用户残留总金额（以当前余额按每日净变动回推，近似；仅窗口终点为今天时有值）。
+	Balance30 []DayValueF `json:"balance_30d"`
 }
 
 // Board 是「用户变更」看板数据。

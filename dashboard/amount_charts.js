@@ -84,7 +84,7 @@ function renderAmountTrends(data) {
   drawAmountLine("chart-day-billing", HOUR_LABELS.slice(0, cutoff + 1), day, "#b45309", "计费金额");
   var mb = toMoneySeries((data && data.month_billing) ? data.month_billing : []);
   drawAmountLine("chart-month-billing", mb.labels, mb.values, "#4f46e5", "累计计费");
-  var bal = toMoneySeries((data && data.month_balance) ? data.month_balance : []);
+  var bal = toMoneySeries((data && data.balance_30d) ? data.balance_30d : []);
   drawAmountLine("chart-month-balance", bal.labels, bal.values, "#128a4f", "残留总金额");
 }
 

@@ -98,6 +98,6 @@ var AMOUNT_TRENDS_SAMPLE = (function () {
     cutoff: 23,
     day_billing: day,
     month_billing: mb,
-    month_balance: bal
+    balance_30d: bal
   };
 })();

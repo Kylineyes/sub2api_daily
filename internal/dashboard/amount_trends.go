@@ -2,12 +2,13 @@ package dashboard
 
 import (
 	"fmt"
+	"sort"
 	"sync"
 	"time"
 )
 
 // AmountTrends 计算「金额变更」面板趋势：
-// 当天逐小时累计计费、当月累计计费总金额、当月用户残留总金额（近似回推）。
+// 当天逐小时累计计费、当月累计计费总金额、近 30 天用户残留总金额（近似回推）。
 func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 	day, err := s.parseDay(date)
 	if err != nil {
@@ -57,24 +58,40 @@ func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 		out.DayBilling[h] = acc
 	}
 
-	// 当月每日计费（剔除黑名单，按用户拆分逐日聚合，并发）。
-	days := s.monthDays(day)
-	billing := make([]float64, len(days))
-	if len(days) > 0 {
+	// 需要统计的日期并集：当月各日 ∪ 近 30 天各日。
+	monthDays := s.monthDays(day)
+	last30 := s.lastNDays(day, 30)
+	unionSet := make(map[string]time.Time)
+	for _, d := range monthDays {
+		unionSet[d.Format(dateLayout)] = d
+	}
+	for _, d := range last30 {
+		unionSet[d.Format(dateLayout)] = d
+	}
+	unionKeys := make([]string, 0, len(unionSet))
+	for k := range unionSet {
+		unionKeys = append(unionKeys, k)
+	}
+	sort.Strings(unionKeys)
+
+	// 每日计费（剔除黑名单，按用户拆分逐日聚合，并发）。
+	billingByDay := make(map[string]float64, len(unionKeys))
+	if len(unionKeys) > 0 {
 		workers := 6
-		if workers > len(days) {
-			workers = len(days)
+		if workers > len(unionKeys) {
+			workers = len(unionKeys)
 		}
-		jobs := make(chan int)
+		jobs := make(chan string)
 		var wg sync.WaitGroup
+		var mu sync.Mutex
 		var errMu sync.Mutex
 		var firstErr error
 		for w := 0; w < workers; w++ {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				for i := range jobs {
-					_, b, e := s.fetchDayBreakdown(days[i].Format(dateLayout))
+				for k := range jobs {
+					_, b, e := s.fetchDayBreakdown(k)
 					if e != nil {
 						errMu.Lock()
 						if firstErr == nil {
@@ -83,12 +100,14 @@ func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 						errMu.Unlock()
 						continue
 					}
-					billing[i] = b
+					mu.Lock()
+					billingByDay[k] = b
+					mu.Unlock()
 				}
 			}()
 		}
-		for i := range days {
-			jobs <- i
+		for _, k := range unionKeys {
+			jobs <- k
 		}
 		close(jobs)
 		wg.Wait()
@@ -97,12 +116,12 @@ func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 		}
 	}
 
-	// 当月每日充值（剔除黑名单，来自已使用余额兑换码）。
+	// 每日充值（剔除黑名单，来自已使用余额兑换码）。
 	codes, err := s.fetchUsedBalanceCodes()
 	if err != nil {
 		return nil, err
 	}
-	recharge := make(map[string]float64)
+	rechargeByDay := make(map[string]float64)
 	for _, c := range codes {
 		if c.UsedBy != nil && blackIDs[*c.UsedBy] {
 			continue
@@ -111,30 +130,40 @@ func (s *Service) AmountTrends(date string) (*AmountTrends, error) {
 			continue
 		}
 		cd, ok := s.parseDate(*c.UsedAt)
-		if !ok || cd.After(day) || cd.Before(days[0]) {
+		if !ok {
 			continue
 		}
-		recharge[cd.Format(dateLayout)] += c.Value
+		key := cd.Format(dateLayout)
+		if _, ok := unionSet[key]; !ok {
+			continue
+		}
+		rechargeByDay[key] += c.Value
 	}
 
-	// 当月累计计费；并按「充值-计费」净变动由当前余额回推每日残留余额（近似）。
+	// 当月累计计费。
 	cumBilling := 0.0
-	netByDay := make([]float64, len(days))
-	for i, d := range days {
+	for _, d := range monthDays {
 		key := d.Format(dateLayout)
-		cumBilling += billing[i]
+		cumBilling += billingByDay[key]
 		out.MonthBilling = append(out.MonthBilling, DayValueF{Date: key, Value: cumBilling})
-		netByDay[i] = recharge[key] - billing[i]
 	}
+
+	// 近 30 天残留余额：以当前余额为终点、按每日「充值-计费」净变动回推（仅窗口终点为今天时有意义）。
 	now := time.Now().In(s.loc)
-	if day.Year() == now.Year() && day.Month() == now.Month() && len(days) > 0 {
-		balances := make([]float64, len(days))
-		balances[len(days)-1] = currentBalance
-		for i := len(days) - 2; i >= 0; i-- {
-			balances[i] = balances[i+1] - netByDay[i+1]
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, s.loc)
+	if len(last30) > 0 && last30[len(last30)-1].Equal(todayStart) {
+		net := make([]float64, len(last30))
+		for i, d := range last30 {
+			key := d.Format(dateLayout)
+			net[i] = rechargeByDay[key] - billingByDay[key]
 		}
-		for i, d := range days {
-			out.MonthBalance = append(out.MonthBalance, DayValueF{Date: d.Format(dateLayout), Value: balances[i]})
+		balances := make([]float64, len(last30))
+		balances[len(last30)-1] = currentBalance
+		for i := len(last30) - 2; i >= 0; i-- {
+			balances[i] = balances[i+1] - net[i+1]
+		}
+		for i, d := range last30 {
+			out.Balance30 = append(out.Balance30, DayValueF{Date: d.Format(dateLayout), Value: balances[i]})
 		}
 	}
 	return out, nil
