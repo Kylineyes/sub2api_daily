@@ -113,6 +113,7 @@ func (s *Service) StoreUserTrend(date string) (*UserTrend, error) {
 		r := byDate[key]
 		out.TotalUsersSeries = append(out.TotalUsersSeries, DayValue{Date: key, Value: int(r.TotalUsers)})
 		out.PayingUsersSeries = append(out.PayingUsersSeries, DayValue{Date: key, Value: int(r.PayingUsers)})
+		out.DailyBilling = append(out.DailyBilling, DayValueF{Date: key, Value: r.ActualCost})
 	}
 	return out, nil
 }

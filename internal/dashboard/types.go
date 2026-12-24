@@ -98,6 +98,8 @@ type UserTrend struct {
 	TotalUsersSeries []DayValue `json:"total_users_series"`
 	// PayingUsersSeries 是近 30 天每日消费用户数（当日 actual_cost>=1 去重、剔除黑名单）。
 	PayingUsersSeries []DayValue `json:"paying_users_series"`
+	// DailyBilling 是近 30 天每日计费金额（消费用户图的副轴）。
+	DailyBilling []DayValueF `json:"daily_billing"`
 }
 
 // AmountBoard 是「金额变更」看板数据。

@@ -65,7 +65,7 @@ var SAMPLE_TRENDS = (function () {
 })();
 // 用户变更近30天趋势示例：总用户累计与每日消费用户。
 (function () {
-  var tu = [], pu = [];
+  var tu = [], pu = [], db = [];
   var end = new Date(2026, 11, 18);
   for (var i = 29; i >= 0; i--) {
     var dt = new Date(end.getTime());
@@ -74,9 +74,11 @@ var SAMPLE_TRENDS = (function () {
     var idx = 30 - i;
     tu.push({ date: ds, value: 12200 + idx * 10 });
     pu.push({ date: ds, value: 18 + (idx % 7) * 3 });
+    db.push({ date: ds, value: 200 + (idx % 9) * 40 });
   }
   SAMPLE.total_users_series = tu;
   SAMPLE.paying_users_series = pu;
+  SAMPLE.daily_billing = db;
 })();
 // 金额变更趋势示例：当天逐小时累计计费、当月累计计费、当月残留余额。
 var AMOUNT_TRENDS_SAMPLE = (function () {
