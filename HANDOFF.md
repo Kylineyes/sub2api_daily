@@ -6,7 +6,7 @@
 
 - 架构：`cmd/dashboard` 单进程 = Web 服务（读 SQLite 快照） + 定时采集（:05） + 历史清理（:15）。
 - 存储：SQLite（纯 Go `modernc.org/sqlite`），路径见 config `sqlite_path`（默认 data/metrics.db），保留 `retention_days`（默认 365）。
-- 采集：每小时 :05 采上一小时；00:05 采前一天整天并写每日用户快照。失败同触发内重试 3 次，日志写 logs/。
+- 采集：每小时 :05 采“上一小时并刷新当天日级”（CollectDay(今天)）；00:05 采“前一天整天并写每日用户快照”。失败同触发内重试 3 次，日志写 logs/。
 - 看板：接口全部读 SQLite（用户变更/金额变更/当天消费Top/额度趋势/用户趋势/金额趋势）；缺测显示 0。
 - 页面：右上角「数据重刷」触发后台重算所选日期整天并写库，前端随后读库重绘。
 - CLI 补拉：`dashboard poll --config config.yaml --day YYYY-MM-DD` 或 `--from/--to YYYY-MM-DDTHH`。

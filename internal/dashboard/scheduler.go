@@ -77,11 +77,13 @@ func (s *Service) runScheduledPoll(now time.Time) {
 		}
 		return
 	}
-	prev := now.Truncate(time.Hour).Add(-time.Hour)
-	if err := s.retryCollect("hour:"+hourKey(prev), func() error { return s.CollectHour(prev) }); err != nil {
-		log.Printf("采集上一小时(%s)失败: %v", hourKey(prev), err)
+	// 采“上一小时”并顺带刷新“当天日级”：CollectDay(今天) 会重算今天到当前为止的全部小时
+	// （含上一小时）与日级表（daily/model_daily/user_daily），无需额外拉取。
+	today := s.startOfDay(now)
+	if err := s.retryCollect("today:"+today.Format(dateLayout), func() error { return s.CollectDay(today) }); err != nil {
+		log.Printf("采集当天(%s)失败: %v", today.Format(dateLayout), err)
 	} else {
-		log.Printf("已采集上一小时(%s)指标", hourKey(prev))
+		log.Printf("已采集当天(%s)指标（含上一小时与日级刷新）", today.Format(dateLayout))
 	}
 }
 
