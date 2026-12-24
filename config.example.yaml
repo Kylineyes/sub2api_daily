@@ -42,3 +42,10 @@ port: 8088
 # 看板服务的 HTTP 访问认证（Basic Auth）；密码留空表示不启用访问认证
 http_auth_username: "admin"
 http_auth_password: "change-me"
+
+# 指标沉淀 SQLite 数据库路径（目录自动创建；data/ 已被 .gitignore 忽略）
+sqlite_path: "data/metrics.db"
+# 指标数据保留天数（每小时 :15 清理更早数据）
+retention_days: 365
+# 是否启用定时轮询（每小时 :05 采集；留空默认启用）
+polling_enabled: true

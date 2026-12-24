@@ -37,6 +37,12 @@ type Config struct {
 	HTTPAuthUsername string `yaml:"http_auth_username"`
 	// HTTPAuthPassword HTTP 访问认证密码；留空表示不启用访问认证
 	HTTPAuthPassword string `yaml:"http_auth_password"`
+	// SQLitePath 指标沉淀 SQLite 数据库路径，默认 data/metrics.db
+	SQLitePath string `yaml:"sqlite_path"`
+	// RetentionDays 指标数据保留天数，默认 365
+	RetentionDays int `yaml:"retention_days"`
+	// PollingEnabled 是否启用定时轮询；留空默认启用
+	PollingEnabled *bool `yaml:"polling_enabled"`
 }
 
 // applyDefaults 填充可选配置的默认值并做基础归一化。
@@ -62,6 +68,12 @@ func (c *Config) applyDefaults() {
 	c.HTTPAuthUsername = strings.TrimSpace(c.HTTPAuthUsername)
 	if c.HTTPAuthPassword != "" && c.HTTPAuthUsername == "" {
 		c.HTTPAuthUsername = "admin"
+	}
+	if strings.TrimSpace(c.SQLitePath) == "" {
+		c.SQLitePath = "data/metrics.db"
+	}
+	if c.RetentionDays <= 0 {
+		c.RetentionDays = 365
 	}
 }
 
@@ -105,6 +117,11 @@ func Load(path string) (*Config, error) {
 // AuthEnabled 是否启用 HTTP 访问认证（以密码是否配置为准）。
 func (c *Config) AuthEnabled() bool {
 	return c.HTTPAuthPassword != ""
+}
+
+// PollingOn 返回是否启用定时轮询（未配置时默认启用）。
+func (c *Config) PollingOn() bool {
+	return c.PollingEnabled == nil || *c.PollingEnabled
 }
 
 // ListenAddr 返回看板服务的监听地址（host:port）。

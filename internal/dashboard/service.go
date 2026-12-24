@@ -12,6 +12,7 @@ import (
 
 	"sub2api_daily/internal/client"
 	"sub2api_daily/internal/config"
+	"sub2api_daily/internal/store"
 )
 
 // Service 聚合各看板数据，并缓存用户与用量明细。
@@ -27,6 +28,13 @@ type Service struct {
 	usageC  map[string]usageCacheEntry
 	utrendC map[string]utrendCacheEntry
 	amtC    map[string]amountCacheEntry
+
+	db        *store.DB
+	lockMu    sync.Mutex
+	locks     map[string]*sync.Mutex
+	rebuildMu sync.Mutex
+	rebuildSt map[string]string
+	rebuildAt map[string]time.Time
 }
 
 // New 创建看板服务。
@@ -39,14 +47,29 @@ func New(cfg *config.Config) (*Service, error) {
 	if err != nil {
 		loc = time.FixedZone("CST", 8*3600)
 	}
+	db, err := store.Open(cfg.SQLitePath)
+	if err != nil {
+		return nil, err
+	}
 	return &Service{
-		cfg:     cfg,
-		cli:     cli,
-		loc:     loc,
-		usageC:  make(map[string]usageCacheEntry),
-		utrendC: make(map[string]utrendCacheEntry),
-		amtC:    make(map[string]amountCacheEntry),
+		cfg:       cfg,
+		cli:       cli,
+		loc:       loc,
+		usageC:    make(map[string]usageCacheEntry),
+		utrendC:   make(map[string]utrendCacheEntry),
+		amtC:      make(map[string]amountCacheEntry),
+		db:        db,
+		locks:     make(map[string]*sync.Mutex),
+		rebuildSt: make(map[string]string),
+		rebuildAt: make(map[string]time.Time),
 	}, nil
+}
+
+// Close 关闭底层数据库。
+func (s *Service) Close() {
+	if s.db != nil {
+		_ = s.db.Close()
+	}
 }
 
 // ensureLogin 保证管理端已登录，并发调用安全。
@@ -144,6 +167,29 @@ func (s *Service) fetchUsage(date string) ([]apiUsage, error) {
 	s.cacheMu.Lock()
 	s.usageC[date] = usageCacheEntry{items: out, exp: time.Now().Add(cacheTTL)}
 	s.cacheMu.Unlock()
+	return out, nil
+}
+
+// fetchUsageNoCache 拉取指定日期的全量用量明细（不走缓存），用于指标沉淀采集。
+func (s *Service) fetchUsageNoCache(date string) ([]apiUsage, error) {
+	q := url.Values{}
+	q.Set("start_date", date)
+	q.Set("end_date", date)
+	q.Set("exact_total", "true")
+	q.Set("sort_by", "created_at")
+	q.Set("sort_order", "asc")
+	items, err := s.cli.GetAllItems(apiPathAdminUsage, q, boardPageSize)
+	if err != nil {
+		return nil, fmt.Errorf("拉取用量明细失败: %w", err)
+	}
+	out := make([]apiUsage, 0, len(items))
+	for _, raw := range items {
+		var r apiUsage
+		if err := json.Unmarshal(raw, &r); err != nil {
+			continue
+		}
+		out = append(out, r)
+	}
 	return out, nil
 }
 

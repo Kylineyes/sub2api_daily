@@ -1,0 +1,169 @@
+package dashboard
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+)
+
+// 轮询与清理的分钟点。
+const (
+	pollMinute    = 5
+	cleanupMinute = 15
+)
+
+// StartBackground 启动定时轮询与历史清理（若配置启用）。
+func (s *Service) StartBackground(ctx context.Context) {
+	if !s.cfg.PollingOn() {
+		log.Printf("定时轮询未启用（polling_enabled=false）")
+		return
+	}
+	go s.pollLoop(ctx)
+	go s.cleanupLoop(ctx)
+	log.Printf("定时轮询已启用：每小时 :%02d 采集，:%02d 清理历史（保留 %d 天）", pollMinute, cleanupMinute, s.cfg.RetentionDays)
+}
+
+// nextAt 返回严格晚于 t 的下一个“小时:minute”时刻。
+func nextAt(t time.Time, minute int) time.Time {
+	c := time.Date(t.Year(), t.Month(), t.Day(), t.Hour(), minute, 0, 0, t.Location())
+	if !c.After(t) {
+		c = c.Add(time.Hour)
+	}
+	return c
+}
+
+// pollLoop 每到 :05 触发一次采集。
+func (s *Service) pollLoop(ctx context.Context) {
+	for {
+		now := time.Now().In(s.loc)
+		next := nextAt(now, pollMinute)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(next.Sub(now)):
+		}
+		s.runScheduledPoll(time.Now().In(s.loc))
+	}
+}
+
+// cleanupLoop 每到 :15 删除超过保留天数的历史数据。
+func (s *Service) cleanupLoop(ctx context.Context) {
+	for {
+		now := time.Now().In(s.loc)
+		next := nextAt(now, cleanupMinute)
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(next.Sub(now)):
+		}
+		cutoff := s.startOfDay(time.Now().In(s.loc)).AddDate(0, 0, -s.cfg.RetentionDays).Format(dateLayout)
+		if err := s.db.DeleteBefore(cutoff); err != nil {
+			log.Printf("清理历史数据失败: %v", err)
+		} else {
+			log.Printf("已清理早于 %s 的指标数据", cutoff)
+		}
+	}
+}
+
+// runScheduledPoll 在 :05 执行：00:05 采集前一天整天，其余采集上一个小时。
+func (s *Service) runScheduledPoll(now time.Time) {
+	if now.Hour() == 0 {
+		target := s.startOfDay(now).AddDate(0, 0, -1)
+		if err := s.retryCollect("day:"+target.Format(dateLayout), func() error { return s.CollectDay(target) }); err != nil {
+			log.Printf("采集前一天(%s)失败: %v", target.Format(dateLayout), err)
+		} else {
+			log.Printf("已采集前一天(%s)指标", target.Format(dateLayout))
+		}
+		return
+	}
+	prev := now.Truncate(time.Hour).Add(-time.Hour)
+	if err := s.retryCollect("hour:"+hourKey(prev), func() error { return s.CollectHour(prev) }); err != nil {
+		log.Printf("采集上一小时(%s)失败: %v", hourKey(prev), err)
+	} else {
+		log.Printf("已采集上一小时(%s)指标", hourKey(prev))
+	}
+}
+
+// retryCollect 失败重试最多 3 次（递增退避），并记录重试日志。
+func (s *Service) retryCollect(name string, fn func() error) error {
+	var err error
+	for attempt := 1; attempt <= 3; attempt++ {
+		if err = fn(); err == nil {
+			if attempt > 1 {
+				log.Printf("[%s] 第 %d 次重试成功", name, attempt)
+			}
+			return nil
+		}
+		log.Printf("[%s] 第 %d 次采集失败: %v", name, attempt, err)
+		time.Sleep(time.Duration(attempt) * time.Second)
+	}
+	return err
+}
+
+// StartRebuild 异步重算所选日期整天（含当天各小时）；若该日已在重算则返回 false。
+func (s *Service) StartRebuild(date string) bool {
+	day, err := s.parseDay(date)
+	if err != nil {
+		return false
+	}
+	key := day.Format(dateLayout)
+	s.rebuildMu.Lock()
+	if s.rebuildSt[key] == "running" {
+		s.rebuildMu.Unlock()
+		return false
+	}
+	s.rebuildSt[key] = "running"
+	s.rebuildAt[key] = time.Now()
+	s.rebuildMu.Unlock()
+
+	go func() {
+		err := s.retryCollect("rebuild:"+key, func() error { return s.CollectDay(day) })
+		s.rebuildMu.Lock()
+		if err != nil {
+			s.rebuildSt[key] = "error"
+		} else {
+			s.rebuildSt[key] = "done"
+		}
+		s.rebuildAt[key] = time.Now()
+		s.rebuildMu.Unlock()
+		log.Printf("数据重刷(%s)结束，err=%v", key, err)
+	}()
+	return true
+}
+
+// RebuildStatus 返回某日重刷状态：idle/running/done/error。
+func (s *Service) RebuildStatus(date string) string {
+	s.rebuildMu.Lock()
+	defer s.rebuildMu.Unlock()
+	if v, ok := s.rebuildSt[date]; ok {
+		return v
+	}
+	return "idle"
+}
+
+// RunCLIPoll 执行命令行补拉：day 非空按整天；否则按小时区间 [from,to]（形如 2026-12-24T13）。
+func (s *Service) RunCLIPoll(day, from, to string) error {
+	if day != "" {
+		d, err := s.parseDay(day)
+		if err != nil {
+			return err
+		}
+		return s.retryCollect("cli-day:"+day, func() error { return s.CollectDay(d) })
+	}
+	f, err := time.ParseInLocation("2006-01-02T15", from, s.loc)
+	if err != nil {
+		return fmt.Errorf("--from 需形如 2026-12-24T13: %w", err)
+	}
+	t, err := time.ParseInLocation("2006-01-02T15", to, s.loc)
+	if err != nil {
+		return fmt.Errorf("--to 需形如 2026-12-24T18: %w", err)
+	}
+	for h := f; !h.After(t); h = h.Add(time.Hour) {
+		hh := h
+		if err := s.retryCollect("cli-hour:"+hourKey(hh), func() error { return s.CollectHour(hh) }); err != nil {
+			return err
+		}
+	}
+	return nil
+}
