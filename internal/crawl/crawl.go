@@ -238,7 +238,7 @@ func (c *Crawler) saveRaw(name, path string, query url.Values) error {
 	return os.WriteFile(filepath.Join(c.outDir, name), data, 0o644)
 }
 
-// dumpDashboard 保存仪表盘总体、按模型与时序快照。
+// dumpDashboard 保存仪表盘总体与按模型快照。
 func (c *Crawler) dumpDashboard(start, end string) error {
 	log.Printf("拉取仪表盘汇总快照 ...")
 	rangeQuery := url.Values{}
@@ -252,11 +252,6 @@ func (c *Crawler) dumpDashboard(start, end string) error {
 		return err
 	}
 	if err := c.saveRaw("dashboard_models.json", "/api/v1/admin/dashboard/models", cloneValues(rangeQuery)); err != nil {
-		return err
-	}
-	trendQuery := cloneValues(rangeQuery)
-	trendQuery.Set("granularity", "day")
-	if err := c.saveRaw("dashboard_trend.json", "/api/v1/admin/dashboard/trend", trendQuery); err != nil {
 		return err
 	}
 	return nil
