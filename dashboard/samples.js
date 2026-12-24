@@ -43,8 +43,9 @@ var SAMPLE_TRENDS = (function () {
   function build(baseReq, baseTok, baseCost) {
     var req = [], tok = [], cost = [];
     var r = 0, t = 0, c = 0;
-    for (var h = 0; h < HOURS_PER_DAY; h++) {
-      var f = h < 6 ? 0 : (h < 20 ? (h - 5) : 15);
+    for (var s = 0; s < SLOTS_PER_DAY; s++) {
+      var hh = Math.floor(s / 6);
+      var f = hh < 6 ? 0 : (hh < 20 ? (hh - 5) : 15);
       r += baseReq * f;
       t += baseTok * f;
       c += baseCost * f;
@@ -83,10 +84,11 @@ var SAMPLE_TRENDS = (function () {
 // 金额变更趋势示例：当天逐小时累计计费、当月累计计费、当月残留余额。
 var AMOUNT_TRENDS_SAMPLE = (function () {
   var day = [], rday = [], acc = 0, racc = 0;
-  for (var h = 0; h < 24; h++) {
-    acc += (h < 6 ? 0 : 8 + (h % 5));
+  for (var s = 0; s < SLOTS_PER_DAY; s++) {
+    var hh = Math.floor(s / 6);
+    acc += (hh < 6 ? 0 : (8 + (hh % 5)) / 6);
     day.push(Math.round(acc * 100) / 100);
-    racc += (h < 6 ? 0 : 5 + (h % 4));
+    racc += (hh < 6 ? 0 : (5 + (hh % 4)) / 6);
     rday.push(Math.round(racc * 100) / 100);
   }
   var mb = [], mr = [], bal = [], cum = 0, rc = 0, b = 20000;
@@ -101,7 +103,7 @@ var AMOUNT_TRENDS_SAMPLE = (function () {
   }
   return {
     date: "2026-12-18",
-    cutoff: 23,
+    cutoff: SLOTS_PER_DAY - 1,
     day_billing: day,
     day_recharge: rday,
     month_billing: mb,

@@ -7,7 +7,7 @@ func (s *Service) StoreModelTrends(date string) (*ModelTrends, error) {
 		return nil, err
 	}
 	ds := day.Format(dateLayout)
-	out := &ModelTrends{Date: ds, Cutoff: s.trendCutoff(day)}
+	out := &ModelTrends{Date: ds, Cutoff: s.slotCutoff(day)}
 
 	md, err := s.db.ModelDailyForDate(ds)
 	if err != nil {
@@ -22,11 +22,11 @@ func (s *Service) StoreModelTrends(date string) (*ModelTrends, error) {
 		return nil, err
 	}
 	type acc struct {
-		tok, cost, req [hoursPerDay]float64
+		tok, cost, req [slotsPerDay]float64
 	}
 	byModel := make(map[string]*acc)
 	for _, r := range mh {
-		hi := hourIndexFromKey(r.PeriodStart)
+		hi := slotIndexFromKey(r.PeriodStart)
 		if hi < 0 {
 			continue
 		}
@@ -46,14 +46,14 @@ func (s *Service) StoreModelTrends(date string) (*ModelTrends, error) {
 		}
 		series := ModelTrendSeries{
 			Model:      model,
-			Requests:   make([]int64, hoursPerDay),
-			Tokens:     make([]int64, hoursPerDay),
-			ActualCost: make([]float64, hoursPerDay),
+			Requests:   make([]int64, slotsPerDay),
+			Tokens:     make([]int64, slotsPerDay),
+			ActualCost: make([]float64, slotsPerDay),
 		}
 		var ct int64
 		var cc float64
 		var cr int64
-		for h := 0; h < hoursPerDay; h++ {
+		for h := 0; h < slotsPerDay; h++ {
 			ct += int64(a.tok[h])
 			cc += a.cost[h]
 			cr += int64(a.req[h])

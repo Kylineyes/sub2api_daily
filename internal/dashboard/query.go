@@ -16,6 +16,29 @@ func hourIndexFromKey(key string) int {
 	return t.Hour()
 }
 
+// slotIndexFromKey 从 'YYYY-MM-DD HH:MM:00' 解析 10 分钟槽序号（0..143），失败返回 -1。
+func slotIndexFromKey(key string) int {
+	t, err := time.ParseInLocation("2006-01-02 15:04:05", key, time.Local)
+	if err != nil {
+		return -1
+	}
+	return t.Hour()*6 + t.Minute()/10
+}
+
+// slotCutoff 返回 10 分钟槽序列应展示到的最后槽位：过去=143，今天=当前槽，未来=-1。
+func (s *Service) slotCutoff(day time.Time) int {
+	today := time.Now().In(s.loc)
+	todayStart := time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, s.loc)
+	switch {
+	case day.After(todayStart):
+		return cutoffNoData
+	case day.Equal(todayStart):
+		return today.Hour()*6 + today.Minute()/10
+	default:
+		return slotsPerDay - 1
+	}
+}
+
 // StoreBoard 从 SQLite 读取「用户变更」看板数据。
 func (s *Service) StoreBoard(date string) (*Board, error) {
 	day, err := s.parseDay(date)
@@ -155,25 +178,25 @@ func (s *Service) StoreAmountTrends(date string) (*AmountTrends, error) {
 		return nil, err
 	}
 	ds := day.Format(dateLayout)
-	out := &AmountTrends{Date: ds, Cutoff: s.trendCutoff(day)}
+	out := &AmountTrends{Date: ds, Cutoff: s.slotCutoff(day)}
 
 	hours, err := s.db.HourlyForDay(ds)
 	if err != nil {
 		return nil, err
 	}
-	bucket := make([]float64, hoursPerDay)
-	rbucket := make([]float64, hoursPerDay)
+	bucket := make([]float64, slotsPerDay)
+	rbucket := make([]float64, slotsPerDay)
 	for _, h := range hours {
-		if hi := hourIndexFromKey(h.PeriodStart); hi >= 0 {
+		if hi := slotIndexFromKey(h.PeriodStart); hi >= 0 {
 			bucket[hi] += h.ActualCost
 			rbucket[hi] += h.Recharge
 		}
 	}
-	out.DayBilling = make([]float64, hoursPerDay)
-	out.DayRecharge = make([]float64, hoursPerDay)
+	out.DayBilling = make([]float64, slotsPerDay)
+	out.DayRecharge = make([]float64, slotsPerDay)
 	cum := 0.0
 	rcum := 0.0
-	for i := 0; i < hoursPerDay; i++ {
+	for i := 0; i < slotsPerDay; i++ {
 		cum += bucket[i]
 		rcum += rbucket[i]
 		out.DayBilling[i] = cum

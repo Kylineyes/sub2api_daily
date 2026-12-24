@@ -79,10 +79,10 @@ function toMoneySeries(points) {
 // renderAmountTrends 渲染金额变更面板的三张折线图。
 function renderAmountTrends(data) {
   destroyAmountTrendCharts();
-  var cutoff = (data && typeof data.cutoff === "number") ? data.cutoff : HOURS_PER_DAY - 1;
+  var cutoff = (data && typeof data.cutoff === "number") ? data.cutoff : SLOTS_PER_DAY - 1;
   var dayBill = (data && data.day_billing) ? data.day_billing.slice(0, cutoff + 1) : [];
   var dayRech = (data && data.day_recharge) ? data.day_recharge.slice(0, cutoff + 1) : [];
-  drawAmountLine2("chart-day-billing", HOUR_LABELS.slice(0, cutoff + 1), [
+  drawAmountLine2("chart-day-billing", SLOT_LABELS.slice(0, cutoff + 1), [
     { label: "当天计费金额", color: "#b45309", values: dayBill },
     { label: "当天充值金额", color: "#128a4f", values: dayRech }
   ]);

@@ -7,9 +7,10 @@ import (
 	"time"
 )
 
-// 轮询与清理的分钟点。
+// 轮询与清理的分钟点：采集在每小时的 :05 与 :35 各一次；清理在 :15。
 const (
 	pollMinute    = 5
+	pollMinute2   = 35
 	cleanupMinute = 15
 )
 
@@ -21,7 +22,7 @@ func (s *Service) StartBackground(ctx context.Context) {
 	}
 	go s.pollLoop(ctx)
 	go s.cleanupLoop(ctx)
-	log.Printf("定时轮询已启用：每小时 :%02d 采集，:%02d 清理历史（保留 %d 天）", pollMinute, cleanupMinute, s.cfg.RetentionDays)
+	log.Printf("定时轮询已启用：每小时 :%02d 与 :%02d 采集，:%02d 清理历史（保留 %d 天）", pollMinute, pollMinute2, cleanupMinute, s.cfg.RetentionDays)
 }
 
 // nextAt 返回严格晚于 t 的下一个“小时:minute”时刻。
@@ -33,11 +34,20 @@ func nextAt(t time.Time, minute int) time.Time {
 	return c
 }
 
-// pollLoop 每到 :05 触发一次采集。
+// nextPoll 返回严格晚于 t 的下一个采集时刻（:05 或 :35）。
+func nextPoll(t time.Time) time.Time {
+	best := nextAt(t, pollMinute)
+	if n := nextAt(t, pollMinute2); n.Before(best) {
+		best = n
+	}
+	return best
+}
+
+// pollLoop 每到 :05 与 :35 各触发一次采集。
 func (s *Service) pollLoop(ctx context.Context) {
 	for {
 		now := time.Now().In(s.loc)
-		next := nextAt(now, pollMinute)
+		next := nextPoll(now)
 		select {
 		case <-ctx.Done():
 			return
@@ -66,9 +76,9 @@ func (s *Service) cleanupLoop(ctx context.Context) {
 	}
 }
 
-// runScheduledPoll 在 :05 执行：00:05 采集前一天整天，其余采集上一个小时。
+// runScheduledPoll：00:05 采集前一天整天；其余（含 00:35、各 :05/:35）采集/刷新当天。
 func (s *Service) runScheduledPoll(now time.Time) {
-	if now.Hour() == 0 {
+	if now.Hour() == 0 && now.Minute() < 30 {
 		target := s.startOfDay(now).AddDate(0, 0, -1)
 		if err := s.retryCollect("day:"+target.Format(dateLayout), func() error { return s.CollectDay(target) }); err != nil {
 			log.Printf("采集前一天(%s)失败: %v", target.Format(dateLayout), err)
@@ -161,9 +171,11 @@ func (s *Service) RunCLIPoll(day, from, to string) error {
 	if err != nil {
 		return fmt.Errorf("--to 需形如 2026-12-24T18: %w", err)
 	}
-	for h := f; !h.After(t); h = h.Add(time.Hour) {
-		hh := h
-		if err := s.retryCollect("cli-hour:"+hourKey(hh), func() error { return s.CollectHour(hh) }); err != nil {
+	startDay := s.startOfDay(f)
+	endDay := s.startOfDay(t)
+	for d := startDay; !d.After(endDay); d = d.AddDate(0, 0, 1) {
+		dd := d
+		if err := s.retryCollect("cli-day:"+dd.Format(dateLayout), func() error { return s.CollectDay(dd) }); err != nil {
 			return err
 		}
 	}

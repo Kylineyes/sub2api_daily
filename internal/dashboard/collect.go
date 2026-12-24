@@ -13,8 +13,23 @@ func usageTokens(u apiUsage) int64 {
 	return u.InputTokens + u.OutputTokens + u.CacheCreationTokens + u.CacheReadTokens
 }
 
-// hourKey 返回小时起点键（YYYY-MM-DD HH:00:00，本地时区）。
-func hourKey(t time.Time) string { return t.Format("2006-01-02 15:00:00") }
+// slotOf 返回时间在当天内的 10 分钟槽位（0..143，本地时区）。
+func (s *Service) slotOf(raw string) (int, bool) {
+	if raw == "" {
+		return 0, false
+	}
+	ts, err := time.Parse(time.RFC3339, raw)
+	if err != nil {
+		return 0, false
+	}
+	l := ts.In(s.loc)
+	return l.Hour()*6 + l.Minute()/10, true
+}
+
+// slotStartKey 生成某天某 10 分钟槽的 period_start 键（YYYY-MM-DD HH:MM:00）。
+func slotStartKey(dayStr string, si int) string {
+	return fmt.Sprintf("%s %02d:%02d:00", dayStr, si/6, (si%6)*10)
+}
 
 // startOfDay 返回本地当天零点。
 func (s *Service) startOfDay(t time.Time) time.Time {
@@ -42,87 +57,7 @@ func (s *Service) lockPeriod(key string) func() {
 	return m.Unlock
 }
 
-// CollectHour 采集指定小时的全站汇总与分模型明细（黑名单在入库时剔除）。
-func (s *Service) CollectHour(hourStart time.Time) error {
-	key := hourKey(hourStart)
-	unlock := s.lockPeriod("hour:" + key)
-	defer unlock()
-	if err := s.ensureLogin(); err != nil {
-		return err
-	}
-	users, err := s.fetchUsers()
-	if err != nil {
-		return err
-	}
-	userEmail := make(map[int64]string, len(users))
-	blackIDs := make(IDSet)
-	for _, u := range users {
-		userEmail[u.ID] = u.Email
-		if s.cfg.IsBlacklisted(u.ID, u.Email) {
-			blackIDs[u.ID] = true
-		}
-	}
-	usage, err := s.fetchDayUsage(hourStart.Format(dateLayout), users)
-	if err != nil {
-		return err
-	}
-	h := hourStart.Hour()
-	row := store.HourlyRow{PeriodStart: key}
-	modelAgg := make(map[string]*store.ModelHourRow)
-	for _, u := range usage {
-		hr, ok := s.hourOf(u.CreatedAt)
-		if !ok || hr != h {
-			continue
-		}
-		if s.cfg.IsBlacklisted(u.UserID, userEmail[u.UserID]) {
-			continue
-		}
-		tk := usageTokens(u)
-		row.Requests++
-		row.InputTokens += u.InputTokens
-		row.OutputTokens += u.OutputTokens
-		row.CacheCreationTokens += u.CacheCreationTokens
-		row.CacheReadTokens += u.CacheReadTokens
-		row.TotalTokens += tk
-		row.ActualCost += u.ActualCost
-		m := modelAgg[u.Model]
-		if m == nil {
-			m = &store.ModelHourRow{PeriodStart: key, Model: u.Model}
-			modelAgg[u.Model] = m
-		}
-		m.Requests++
-		m.Tokens += tk
-		m.ActualCost += u.ActualCost
-	}
-	codes, err := s.fetchUsedBalanceCodes()
-	if err != nil {
-		return err
-	}
-	for _, c := range codes {
-		if c.UsedBy != nil && blackIDs[*c.UsedBy] {
-			continue
-		}
-		if c.UsedAt == nil || *c.UsedAt == "" {
-			continue
-		}
-		ts, perr := time.Parse(time.RFC3339, *c.UsedAt)
-		if perr != nil {
-			continue
-		}
-		local := ts.In(s.loc)
-		if local.Format(dateLayout) != hourStart.Format(dateLayout) || local.Hour() != h {
-			continue
-		}
-		row.Recharge += c.Value
-	}
-	modelRows := make([]store.ModelHourRow, 0, len(modelAgg))
-	for _, m := range modelAgg {
-		modelRows = append(modelRows, *m)
-	}
-	return s.db.SaveHour(row, modelRows)
-}
-
-// CollectDay 采集指定日期整天的汇总、分模型、逐用户快照与各小时数据。
+// CollectDay 采集指定日期整天的汇总、分模型、逐用户快照与各 10 分钟槽数据。
 func (s *Service) CollectDay(day time.Time) error {
 	dayStr := day.Format(dateLayout)
 	unlock := s.lockPeriod("day:" + dayStr)
@@ -147,23 +82,22 @@ func (s *Service) CollectDay(day time.Time) error {
 		cost   float64
 		tokens int64
 	}
-	type hAgg struct {
+	type sAgg struct {
 		requests, input, output, cacheCr, cacheRd, tokens int64
 		cost                                              float64
 	}
 	userAll := make(map[int64]*ua)
 	userPay := make(map[int64]float64)
 	modelDay := make(map[string]*store.ModelDayRow)
-	hourAgg := make(map[int]*hAgg)
-	hourRecharge := make(map[int]float64)
-	modelHour := make(map[string]*store.ModelHourRow)
+	slotAgg := make(map[int]*sAgg)
+	slotRecharge := make(map[int]float64)
+	modelSlot := make(map[string]*store.ModelHourRow)
 
 	daily := store.DailyRow{PeriodDate: dayStr}
 	usage, err := s.fetchDayUsage(dayStr, users)
 	if err != nil {
 		return err
 	}
-	hourPrefix := dayStr + " "
 	for _, u := range usage {
 		tk := usageTokens(u)
 		a := userAll[u.UserID]
@@ -192,24 +126,24 @@ func (s *Service) CollectDay(day time.Time) error {
 		md.Requests++
 		md.Tokens += tk
 		md.ActualCost += u.ActualCost
-		if hr, ok := s.hourOf(u.CreatedAt); ok {
-			ha := hourAgg[hr]
-			if ha == nil {
-				ha = &hAgg{}
-				hourAgg[hr] = ha
+		if si, ok := s.slotOf(u.CreatedAt); ok {
+			sa := slotAgg[si]
+			if sa == nil {
+				sa = &sAgg{}
+				slotAgg[si] = sa
 			}
-			ha.requests++
-			ha.input += u.InputTokens
-			ha.output += u.OutputTokens
-			ha.cacheCr += u.CacheCreationTokens
-			ha.cacheRd += u.CacheReadTokens
-			ha.tokens += tk
-			ha.cost += u.ActualCost
-			mk := fmt.Sprintf("%d|%s", hr, u.Model)
-			mh := modelHour[mk]
+			sa.requests++
+			sa.input += u.InputTokens
+			sa.output += u.OutputTokens
+			sa.cacheCr += u.CacheCreationTokens
+			sa.cacheRd += u.CacheReadTokens
+			sa.tokens += tk
+			sa.cost += u.ActualCost
+			mk := fmt.Sprintf("%d|%s", si, u.Model)
+			mh := modelSlot[mk]
 			if mh == nil {
-				mh = &store.ModelHourRow{PeriodStart: fmt.Sprintf("%s%02d:00:00", hourPrefix, hr), Model: u.Model}
-				modelHour[mk] = mh
+				mh = &store.ModelHourRow{PeriodStart: slotStartKey(dayStr, si), Model: u.Model}
+				modelSlot[mk] = mh
 			}
 			mh.Requests++
 			mh.Tokens += tk
@@ -256,7 +190,7 @@ func (s *Service) CollectDay(day time.Time) error {
 			continue
 		}
 		daily.Recharge += c.Value
-		hourRecharge[local.Hour()] += c.Value
+		slotRecharge[local.Hour()*6+local.Minute()/10] += c.Value
 	}
 
 	modelRows := make([]store.ModelDayRow, 0, len(modelDay))
@@ -280,20 +214,20 @@ func (s *Service) CollectDay(day time.Time) error {
 		userRows = append(userRows, row)
 	}
 
-	hours := make([]store.HourlyRow, 0, len(hourAgg)+len(hourRecharge))
-	for hr, a := range hourAgg {
-		hours = append(hours, store.HourlyRow{PeriodStart: fmt.Sprintf("%s%02d:00:00", hourPrefix, hr),
+	hours := make([]store.HourlyRow, 0, len(slotAgg)+len(slotRecharge))
+	for si, a := range slotAgg {
+		hours = append(hours, store.HourlyRow{PeriodStart: slotStartKey(dayStr, si),
 			Requests: a.requests, InputTokens: a.input, OutputTokens: a.output, CacheCreationTokens: a.cacheCr,
-			CacheReadTokens: a.cacheRd, TotalTokens: a.tokens, ActualCost: a.cost, Recharge: hourRecharge[hr]})
+			CacheReadTokens: a.cacheRd, TotalTokens: a.tokens, ActualCost: a.cost, Recharge: slotRecharge[si]})
 	}
-	for hr, rv := range hourRecharge {
-		if _, ok := hourAgg[hr]; ok {
+	for si, rv := range slotRecharge {
+		if _, ok := slotAgg[si]; ok {
 			continue
 		}
-		hours = append(hours, store.HourlyRow{PeriodStart: fmt.Sprintf("%s%02d:00:00", hourPrefix, hr), Recharge: rv})
+		hours = append(hours, store.HourlyRow{PeriodStart: slotStartKey(dayStr, si), Recharge: rv})
 	}
-	modelHourRows := make([]store.ModelHourRow, 0, len(modelHour))
-	for _, m := range modelHour {
+	modelHourRows := make([]store.ModelHourRow, 0, len(modelSlot))
+	for _, m := range modelSlot {
 		modelHourRows = append(modelHourRows, *m)
 	}
 

@@ -17,6 +17,8 @@ const (
 	topLimit = 3
 	// hoursPerDay 表示一天的小时数，用于逐小时序列。
 	hoursPerDay = 24
+	// slotsPerDay 表示一天的 10 分钟槽数（144）。
+	slotsPerDay = 144
 	// cutoffNoData 表示所选日期尚未开始，无任何时间点。
 	cutoffNoData = -1
 	// payingUserThreshold 是「消费用户」的实际计费金额阈值。

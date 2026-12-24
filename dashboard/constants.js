@@ -8,3 +8,5 @@ var EXPORT_WIDTH = 1400;
 var EXPORT_WINDOW_WIDTH = 1440;
 var EXPORT_SCALE = 2;
 var EXPORT_BG = "#f4f6f9";
+var SLOTS_PER_DAY = 144; // 一天 10 分钟槽数
+var SLOT_MINUTES = 10;

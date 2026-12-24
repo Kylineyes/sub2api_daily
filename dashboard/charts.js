@@ -28,6 +28,17 @@ var HOUR_LABELS = (function () {
   return arr;
 })();
 
+// SLOT_LABELS 生成 00:00、00:10 … 23:50 的 10 分钟槽标签（144 个）。
+var SLOT_LABELS = (function () {
+  var arr = [];
+  for (var s = 0; s < SLOTS_PER_DAY; s++) {
+    var h = Math.floor(s / 6);
+    var m = (s % 6) * SLOT_MINUTES;
+    arr.push((h < 10 ? "0" + h : "" + h) + ":" + (m < 10 ? "0" + m : "" + m));
+  }
+  return arr;
+})();
+
 // destroyCharts 销毁已有图表实例，避免重复渲染。
 function destroyCharts() {
   for (var i = 0; i < chartInstances.length; i++) {
@@ -60,7 +71,7 @@ function renderTrends(data) {
   var series = (data && data.series) ? data.series : [];
   var cutoff = (data && typeof data.cutoff === "number")
     ? data.cutoff
-    : HOURS_PER_DAY - 1;
+    : SLOTS_PER_DAY - 1;
   var hasChart = (typeof Chart !== "undefined");
   if (cutoff < 0 || series.length === 0) {
     var empty = document.createElement("div");
@@ -69,7 +80,7 @@ function renderTrends(data) {
     grid.appendChild(empty);
     return;
   }
-  var labels = HOUR_LABELS.slice(0, cutoff + 1);
+  var labels = SLOT_LABELS.slice(0, cutoff + 1);
   for (let m = 0; m < METRICS.length; m++) {
     for (let i = 0; i < CHART_MODEL_COLUMNS; i++) {
       var card = document.createElement("div");
