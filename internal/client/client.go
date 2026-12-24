@@ -24,6 +24,7 @@ type Client struct {
 	baseURL string
 	http    *http.Client
 	token   string
+	sem     chan struct{} // 采集闸门：所有对外请求按此信号量排队（默认容量 1）
 }
 
 // New 依据配置创建客户端，支持可选 HTTP 代理。
@@ -38,9 +39,14 @@ func New(cfg *config.Config) (*Client, error) {
 	} else {
 		transport.Proxy = http.ProxyFromEnvironment
 	}
+	conc := cfg.RequestConcurrency
+	if conc < 1 {
+		conc = 1
+	}
 	return &Client{
 		baseURL: cfg.BaseURL,
 		http:    &http.Client{Timeout: time.Duration(cfg.HTTPTimeoutSeconds) * time.Second, Transport: transport},
+		sem:     make(chan struct{}, conc),
 	}, nil
 }
 
@@ -68,6 +74,10 @@ func truncate(s string, max int) string {
 
 // do 发起请求并解析统一响应信封，返回 data 原始 JSON。
 func (c *Client) do(method, path string, query url.Values, body any) (json.RawMessage, error) {
+	// 采集闸门：每条对外请求先排队（默认全局容量 1，即串行）。
+	c.sem <- struct{}{}
+	defer func() { <-c.sem }()
+
 	fullURL := c.baseURL + path
 	if len(query) > 0 {
 		fullURL += "?" + query.Encode()

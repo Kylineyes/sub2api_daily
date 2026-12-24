@@ -53,3 +53,5 @@ polling_enabled: true
 fetch_by_user: true
 # 按用户拉取时的并发数
 fetch_workers: 4
+# 对外 HTTP 请求的全局并发（采集闸门）；默认 1 = 所有对外请求排队、串行，峰值最低
+request_concurrency: 1

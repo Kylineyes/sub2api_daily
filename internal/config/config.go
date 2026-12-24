@@ -47,6 +47,8 @@ type Config struct {
 	FetchByUser bool `yaml:"fetch_by_user"`
 	// FetchWorkers 按用户拉取时的并发数，默认 4
 	FetchWorkers int `yaml:"fetch_workers"`
+	// RequestConcurrency 对外 HTTP 请求的全局并发（采集闸门），默认 1（全部排队、串行）
+	RequestConcurrency int `yaml:"request_concurrency"`
 }
 
 // applyDefaults 填充可选配置的默认值并做基础归一化。
@@ -81,6 +83,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.FetchWorkers <= 0 {
 		c.FetchWorkers = 4
+	}
+	if c.RequestConcurrency <= 0 {
+		c.RequestConcurrency = 1
 	}
 }
 
