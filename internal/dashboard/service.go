@@ -193,6 +193,69 @@ func (s *Service) fetchUsageNoCache(date string) ([]apiUsage, error) {
 	return out, nil
 }
 
+// fetchUsageNoCacheByUser 按 user_id 逐个拉取当天用量明细（单次请求更小，峰值更平滑）。
+func (s *Service) fetchUsageNoCacheByUser(day string, users []apiUser, workers int) ([]apiUsage, error) {
+	if workers <= 0 {
+		workers = 4
+	}
+	if workers > len(users) {
+		workers = len(users)
+	}
+	if workers <= 0 {
+		return nil, nil
+	}
+	jobs := make(chan int64)
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	var errMu sync.Mutex
+	var firstErr error
+	out := make([]apiUsage, 0, 4096)
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for uid := range jobs {
+				q := url.Values{}
+				q.Set("user_id", strconv.FormatInt(uid, 10))
+				q.Set("start_date", day)
+				q.Set("end_date", day)
+				q.Set("exact_total", "true")
+				q.Set("sort_by", "created_at")
+				q.Set("sort_order", "asc")
+				items, err := s.cli.GetAllItems(apiPathAdminUsage, q, boardPageSize)
+				if err != nil {
+					errMu.Lock()
+					if firstErr == nil {
+						firstErr = err
+					}
+					errMu.Unlock()
+					continue
+				}
+				var batch []apiUsage
+				for _, raw := range items {
+					var r apiUsage
+					if json.Unmarshal(raw, &r) == nil {
+						batch = append(batch, r)
+					}
+				}
+				mu.Lock()
+				out = append(out, batch...)
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, u := range users {
+		jobs <- u.ID
+	}
+	close(jobs)
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return out, nil
+}
+
+// fetchDayUsage 依据配置选择“全天一次拉取”或“按用户逐个拉取”。
 // fetchDayBreakdown 用「按用户拆分」聚合接口统计某一天：
 // 消费用户数（actual_cost>=1 去重）与计费金额合计（均剔除黑名单）。
 func (s *Service) fetchDayBreakdown(day string) (int, float64, error) {

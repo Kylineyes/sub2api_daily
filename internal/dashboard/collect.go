@@ -21,6 +21,14 @@ func (s *Service) startOfDay(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, s.loc)
 }
 
+// fetchDayUsage 依据配置选择「全天一次拉取」或「按用户逐个拉取」。
+func (s *Service) fetchDayUsage(dayStr string, users []apiUser) ([]apiUsage, error) {
+	if s.cfg.FetchByUser {
+		return s.fetchUsageNoCacheByUser(dayStr, users, s.cfg.FetchWorkers)
+	}
+	return s.fetchUsageNoCache(dayStr)
+}
+
 // lockPeriod 获取某时段互斥锁，返回解锁函数。
 func (s *Service) lockPeriod(key string) func() {
 	s.lockMu.Lock()
@@ -50,7 +58,7 @@ func (s *Service) CollectHour(hourStart time.Time) error {
 	for _, u := range users {
 		userEmail[u.ID] = u.Email
 	}
-	usage, err := s.fetchUsageNoCache(hourStart.Format(dateLayout))
+	usage, err := s.fetchDayUsage(hourStart.Format(dateLayout), users)
 	if err != nil {
 		return err
 	}
@@ -125,7 +133,7 @@ func (s *Service) CollectDay(day time.Time) error {
 	modelHour := make(map[string]*store.ModelHourRow)
 
 	daily := store.DailyRow{PeriodDate: dayStr}
-	usage, err := s.fetchUsageNoCache(dayStr)
+	usage, err := s.fetchDayUsage(dayStr, users)
 	if err != nil {
 		return err
 	}

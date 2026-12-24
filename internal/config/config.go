@@ -43,6 +43,10 @@ type Config struct {
 	RetentionDays int `yaml:"retention_days"`
 	// PollingEnabled 是否启用定时轮询；留空默认启用
 	PollingEnabled *bool `yaml:"polling_enabled"`
+	// FetchByUser 是否按用户逐个拉取用量明细（单次请求更小、峰值更平滑）
+	FetchByUser bool `yaml:"fetch_by_user"`
+	// FetchWorkers 按用户拉取时的并发数，默认 4
+	FetchWorkers int `yaml:"fetch_workers"`
 }
 
 // applyDefaults 填充可选配置的默认值并做基础归一化。
@@ -74,6 +78,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.RetentionDays <= 0 {
 		c.RetentionDays = 365
+	}
+	if c.FetchWorkers <= 0 {
+		c.FetchWorkers = 4
 	}
 }
 

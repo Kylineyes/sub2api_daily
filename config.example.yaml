@@ -49,3 +49,7 @@ sqlite_path: "data/metrics.db"
 retention_days: 365
 # 是否启用定时轮询（每小时 :05 采集；留空默认启用）
 polling_enabled: true
+# 按用户逐个拉取用量明细（单次请求更小、峰值更平滑）；false 则整天一次拉取
+fetch_by_user: true
+# 按用户拉取时的并发数
+fetch_workers: 4
