@@ -92,4 +92,34 @@ document.addEventListener("DOMContentLoaded", function () {
       exportPng(dp ? dp.value : "");
     });
   }
+  var btnRebuild = document.getElementById("btn-rebuild");
+  if (btnRebuild) {
+    btnRebuild.addEventListener("click", function () {
+      triggerRebuild(dp ? dp.value : todayLocal());
+    });
+  }
 });
+
+// triggerRebuild 触发后台重刷所选日期数据（会请求 sub2api），完成后重新读库渲染。
+function triggerRebuild(date) {
+  setBadge("重刷中…");
+  fetch("/api/dashboard/rebuild?date=" + encodeURIComponent(date), { method: "POST" })
+    .then(function () { pollRebuild(date); })
+    .catch(function () { setBadge("重刷失败"); });
+}
+
+// pollRebuild 轮询重刷状态，结束后重新加载页面数据。
+function pollRebuild(date) {
+  var timer = setInterval(function () {
+    fetch("/api/dashboard/rebuild-status?date=" + encodeURIComponent(date))
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var st = (j && j.data && j.data.state) || "";
+        if (st === "done" || st === "error" || st === "idle") {
+          clearInterval(timer);
+          loadAll(date);
+        }
+      })
+      .catch(function () { clearInterval(timer); });
+  }, 2000);
+}

@@ -109,3 +109,11 @@
 | `export.js` | 整页导出 PNG |
 | `app.js` | 加载、日期切换与请求编排 |
 | `vendor/chart.umd.min.js`、`vendor/html2canvas.min.js` | 本地图表与导出库 |
+## 9. 指标沉淀与快照读取（SQLite）
+
+看板改为“快照/复盘”模式：接口读 SQLite，不再实时请求 sub2api；采集与重刷才请求 sub2api。
+
+- 采集：每小时 :05 采“上一小时”；00:05 采“前一天整天”；每小时 :15 清理超过保留天数（默认 365）的数据。
+- 表：`hourly_metrics`、`model_hourly`、`daily_metrics`、`model_daily`、`user_daily`（黑名单在入库时剔除；`user_daily` 存全量用户快照）。
+- 读库映射：用户变更/金额变更/消费Top/额度趋势/用户趋势/金额趋势 均由上述表组装；缺失天按 0 计；单日缺测显示 0。
+- 「数据重刷」：后台重算所选日期整天并写库，前端随后读库重绘；CLI：`dashboard poll --day` 或 `--from/--to`。

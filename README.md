@@ -86,6 +86,18 @@ go run ./cmd/crawler --config config.yaml --out data
 
 说明：`Dockerfile` 直接使用发布包中已编译好的 linux 二进制，不在容器内编译；`config.yaml` 通过挂载只读注入容器。
 
+## 指标沉淀与历史（SQLite 快照模式）
+
+服务内置定时轮询：每小时 **:05** 采集“上一小时”指标；**00:05** 采集“前一天整天”；每小时 **:15** 清理超过 `retention_days`（默认 365）天的数据。所有指标写入 `config.yaml` 的 `sqlite_path`（默认 `data/metrics.db`）。**看板接口直接读 SQLite 快照（非实时）**：页面展示截至最近一次采集的数据，库空则显示 0。
+
+- 手动补拉（错过/失败时）：
+  ```bash
+  dashboard poll --config config.yaml --day 2026-12-23          # 按整天
+  dashboard poll --config config.yaml --from 2026-12-24T13 --to 2026-12-24T18   # 按小时区间
+  ```
+- 页面右上角「数据重刷」：后台重新请求 sub2api、重算所选日期整天（含各小时）并写库，随后前端重新读库渲染。
+- 采集失败在同一次触发内自动重试 3 次，重试日志写入服务日志（`logs/`）。
+
 ## 目录结构
 
 ```
