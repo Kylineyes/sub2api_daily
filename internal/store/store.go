@@ -25,6 +25,7 @@ type HourlyRow struct {
 	CacheReadTokens     int64
 	TotalTokens         int64
 	ActualCost          float64
+	Recharge            float64
 }
 
 // ModelHourRow 是分模型小时明细行。
@@ -89,6 +90,7 @@ CREATE TABLE IF NOT EXISTS hourly_metrics (
   cache_read_tokens     INTEGER NOT NULL DEFAULT 0,
   total_tokens          INTEGER NOT NULL DEFAULT 0,
   actual_cost           REAL    NOT NULL DEFAULT 0,
+  recharge              REAL    NOT NULL DEFAULT 0,
   updated_at            TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS model_hourly (
@@ -160,6 +162,8 @@ func Open(path string) (*DB, error) {
 		sqlDB.Close()
 		return nil, fmt.Errorf("初始化表结构失败: %w", err)
 	}
+	// 兼容旧库：hourly_metrics 增列 recharge（已存在则忽略报错）。
+	_, _ = sqlDB.Exec("ALTER TABLE hourly_metrics ADD COLUMN recharge REAL NOT NULL DEFAULT 0")
 	return &DB{sql: sqlDB}, nil
 }
 

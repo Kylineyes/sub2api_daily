@@ -80,10 +80,12 @@ var SAMPLE_TRENDS = (function () {
 })();
 // 金额变更趋势示例：当天逐小时累计计费、当月累计计费、当月残留余额。
 var AMOUNT_TRENDS_SAMPLE = (function () {
-  var day = [], acc = 0;
+  var day = [], rday = [], acc = 0, racc = 0;
   for (var h = 0; h < 24; h++) {
     acc += (h < 6 ? 0 : 8 + (h % 5));
     day.push(Math.round(acc * 100) / 100);
+    racc += (h < 6 ? 0 : 5 + (h % 4));
+    rday.push(Math.round(racc * 100) / 100);
   }
   var mb = [], mr = [], bal = [], cum = 0, rc = 0, b = 20000;
   for (var d = 1; d <= 18; d++) {
@@ -99,6 +101,7 @@ var AMOUNT_TRENDS_SAMPLE = (function () {
     date: "2026-12-18",
     cutoff: 23,
     day_billing: day,
+    day_recharge: rday,
     month_billing: mb,
     month_recharge: mr,
     balance_30d: bal

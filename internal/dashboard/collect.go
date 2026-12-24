@@ -55,8 +55,12 @@ func (s *Service) CollectHour(hourStart time.Time) error {
 		return err
 	}
 	userEmail := make(map[int64]string, len(users))
+	blackIDs := make(IDSet)
 	for _, u := range users {
 		userEmail[u.ID] = u.Email
+		if s.cfg.IsBlacklisted(u.ID, u.Email) {
+			blackIDs[u.ID] = true
+		}
 	}
 	usage, err := s.fetchDayUsage(hourStart.Format(dateLayout), users)
 	if err != nil {
@@ -89,6 +93,27 @@ func (s *Service) CollectHour(hourStart time.Time) error {
 		m.Requests++
 		m.Tokens += tk
 		m.ActualCost += u.ActualCost
+	}
+	codes, err := s.fetchUsedBalanceCodes()
+	if err != nil {
+		return err
+	}
+	for _, c := range codes {
+		if c.UsedBy != nil && blackIDs[*c.UsedBy] {
+			continue
+		}
+		if c.UsedAt == nil || *c.UsedAt == "" {
+			continue
+		}
+		ts, perr := time.Parse(time.RFC3339, *c.UsedAt)
+		if perr != nil {
+			continue
+		}
+		local := ts.In(s.loc)
+		if local.Format(dateLayout) != hourStart.Format(dateLayout) || local.Hour() != h {
+			continue
+		}
+		row.Recharge += c.Value
 	}
 	modelRows := make([]store.ModelHourRow, 0, len(modelAgg))
 	for _, m := range modelAgg {
@@ -130,6 +155,7 @@ func (s *Service) CollectDay(day time.Time) error {
 	userPay := make(map[int64]float64)
 	modelDay := make(map[string]*store.ModelDayRow)
 	hourAgg := make(map[int]*hAgg)
+	hourRecharge := make(map[int]float64)
 	modelHour := make(map[string]*store.ModelHourRow)
 
 	daily := store.DailyRow{PeriodDate: dayStr}
@@ -221,11 +247,16 @@ func (s *Service) CollectDay(day time.Time) error {
 		if c.UsedAt == nil || *c.UsedAt == "" {
 			continue
 		}
-		cd, ok := s.parseDate(*c.UsedAt)
-		if !ok || !cd.Equal(day) {
+		ts, perr := time.Parse(time.RFC3339, *c.UsedAt)
+		if perr != nil {
+			continue
+		}
+		local := ts.In(s.loc)
+		if local.Format(dateLayout) != dayStr {
 			continue
 		}
 		daily.Recharge += c.Value
+		hourRecharge[local.Hour()] += c.Value
 	}
 
 	modelRows := make([]store.ModelDayRow, 0, len(modelDay))
@@ -249,11 +280,17 @@ func (s *Service) CollectDay(day time.Time) error {
 		userRows = append(userRows, row)
 	}
 
-	hours := make([]store.HourlyRow, 0, len(hourAgg))
+	hours := make([]store.HourlyRow, 0, len(hourAgg)+len(hourRecharge))
 	for hr, a := range hourAgg {
 		hours = append(hours, store.HourlyRow{PeriodStart: fmt.Sprintf("%s%02d:00:00", hourPrefix, hr),
 			Requests: a.requests, InputTokens: a.input, OutputTokens: a.output, CacheCreationTokens: a.cacheCr,
-			CacheReadTokens: a.cacheRd, TotalTokens: a.tokens, ActualCost: a.cost})
+			CacheReadTokens: a.cacheRd, TotalTokens: a.tokens, ActualCost: a.cost, Recharge: hourRecharge[hr]})
+	}
+	for hr, rv := range hourRecharge {
+		if _, ok := hourAgg[hr]; ok {
+			continue
+		}
+		hours = append(hours, store.HourlyRow{PeriodStart: fmt.Sprintf("%s%02d:00:00", hourPrefix, hr), Recharge: rv})
 	}
 	modelHourRows := make([]store.ModelHourRow, 0, len(modelHour))
 	for _, m := range modelHour {

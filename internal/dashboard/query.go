@@ -161,16 +161,22 @@ func (s *Service) StoreAmountTrends(date string) (*AmountTrends, error) {
 		return nil, err
 	}
 	bucket := make([]float64, hoursPerDay)
+	rbucket := make([]float64, hoursPerDay)
 	for _, h := range hours {
 		if hi := hourIndexFromKey(h.PeriodStart); hi >= 0 {
 			bucket[hi] += h.ActualCost
+			rbucket[hi] += h.Recharge
 		}
 	}
 	out.DayBilling = make([]float64, hoursPerDay)
+	out.DayRecharge = make([]float64, hoursPerDay)
 	cum := 0.0
+	rcum := 0.0
 	for i := 0; i < hoursPerDay; i++ {
 		cum += bucket[i]
+		rcum += rbucket[i]
 		out.DayBilling[i] = cum
+		out.DayRecharge[i] = rcum
 	}
 
 	monthStart := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, s.loc)

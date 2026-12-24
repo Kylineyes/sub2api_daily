@@ -80,8 +80,12 @@ function toMoneySeries(points) {
 function renderAmountTrends(data) {
   destroyAmountTrendCharts();
   var cutoff = (data && typeof data.cutoff === "number") ? data.cutoff : HOURS_PER_DAY - 1;
-  var day = (data && data.day_billing) ? data.day_billing.slice(0, cutoff + 1) : [];
-  drawAmountLine("chart-day-billing", HOUR_LABELS.slice(0, cutoff + 1), day, "#b45309", "计费金额");
+  var dayBill = (data && data.day_billing) ? data.day_billing.slice(0, cutoff + 1) : [];
+  var dayRech = (data && data.day_recharge) ? data.day_recharge.slice(0, cutoff + 1) : [];
+  drawAmountLine2("chart-day-billing", HOUR_LABELS.slice(0, cutoff + 1), [
+    { label: "当天计费金额", color: "#b45309", values: dayBill },
+    { label: "当天充值金额", color: "#128a4f", values: dayRech }
+  ]);
   var mb = toMoneySeries((data && data.month_billing) ? data.month_billing : []);
   var mr = toMoneySeries((data && data.month_recharge) ? data.month_recharge : []);
   drawAmountLine2("chart-month-billing", mb.labels, [

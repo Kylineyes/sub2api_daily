@@ -84,7 +84,7 @@ FROM model_daily WHERE period_date = ? ORDER BY actual_cost DESC`, date)
 
 // HourlyForDay 取某天的逐小时汇总，按小时升序。
 func (d *DB) HourlyForDay(day string) ([]HourlyRow, error) {
-	rows, err := d.sql.Query(`SELECT period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost
+	rows, err := d.sql.Query(`SELECT period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,recharge
 FROM hourly_metrics WHERE substr(period_start,1,10) = ? ORDER BY period_start ASC`, day)
 	if err != nil {
 		return nil, err
@@ -94,7 +94,7 @@ FROM hourly_metrics WHERE substr(period_start,1,10) = ? ORDER BY period_start AS
 	for rows.Next() {
 		var r HourlyRow
 		if err := rows.Scan(&r.PeriodStart, &r.Requests, &r.InputTokens, &r.OutputTokens, &r.CacheCreationTokens,
-			&r.CacheReadTokens, &r.TotalTokens, &r.ActualCost); err != nil {
+			&r.CacheReadTokens, &r.TotalTokens, &r.ActualCost, &r.Recharge); err != nil {
 			return nil, err
 		}
 		out = append(out, r)

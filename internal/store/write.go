@@ -3,12 +3,12 @@ package store
 import "database/sql"
 
 const upsertHourlySQL = `INSERT INTO hourly_metrics
-(period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,updated_at)
-VALUES (?,?,?,?,?,?,?,?,datetime('now'))
+(period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,recharge,updated_at)
+VALUES (?,?,?,?,?,?,?,?,?,datetime('now'))
 ON CONFLICT(period_start) DO UPDATE SET
   requests=excluded.requests, input_tokens=excluded.input_tokens, output_tokens=excluded.output_tokens,
   cache_creation_tokens=excluded.cache_creation_tokens, cache_read_tokens=excluded.cache_read_tokens,
-  total_tokens=excluded.total_tokens, actual_cost=excluded.actual_cost, updated_at=datetime('now')`
+  total_tokens=excluded.total_tokens, actual_cost=excluded.actual_cost, recharge=excluded.recharge, updated_at=datetime('now')`
 
 const upsertDailySQL = `INSERT INTO daily_metrics
 (period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total,updated_at)
@@ -110,7 +110,7 @@ func (d *DB) SaveDayHours(day string, hours []HourlyRow, modelHours []ModelHourR
 
 func upsertHourly(tx *sql.Tx, h HourlyRow) error {
 	_, err := tx.Exec(upsertHourlySQL, h.PeriodStart, h.Requests, h.InputTokens, h.OutputTokens,
-		h.CacheCreationTokens, h.CacheReadTokens, h.TotalTokens, h.ActualCost)
+		h.CacheCreationTokens, h.CacheReadTokens, h.TotalTokens, h.ActualCost, h.Recharge)
 	return err
 }
 

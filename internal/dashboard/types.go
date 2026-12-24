@@ -71,6 +71,8 @@ type AmountTrends struct {
 	Cutoff int `json:"cutoff"`
 	// DayBilling 是所选日期逐小时累计计费金额（剔除黑名单）。
 	DayBilling []float64 `json:"day_billing"`
+	// DayRecharge 是所选日期逐小时累计充值金额（剔除黑名单）。
+	DayRecharge []float64 `json:"day_recharge"`
 	// MonthBilling 是当月每日累计计费总金额（剔除黑名单）。
 	MonthBilling []DayValueF `json:"month_billing"`
 	// MonthRecharge 是当月每日累计充值总金额（余额兑换码入账，剔除黑名单）。
