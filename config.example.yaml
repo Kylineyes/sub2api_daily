@@ -34,9 +34,21 @@ http_timeout_seconds: 30
 # 可选：分页大小，默认 100，最大 1000
 page_size: 100
 
-# 看板服务监听主机与端口（可选）；host 留空默认 127.0.0.1（仅本机），需局域网访问设为 0.0.0.0
+# ===== 看板服务监听地址（应用端口 / 监听主机）=====
+# 下面两项决定服务实际监听在哪个 host:port：
+#   host: "127.0.0.1"  仅监听本机回环（适合前面有 Nginx 反代、只允许本机访问）
+#   host: "0.0.0.0"    监听所有网卡（可被外部/局域网访问）；也可填具体网卡 IP
+#   port: 8088         服务端口（留空或非正数默认 8088）
+# 优先级：命令行 --addr host:port 会覆盖此处的 host/port。
+#
+# Docker 说明：docker-compose 使用 host 网络（network_mode: host），不做 ports 端口映射，
+#   容器直接使用宿主机网络，监听地址完全由这里的 host/port（或 --addr）决定：
+#     host: "0.0.0.0"   可被外部/反代访问；host: "127.0.0.1" 仅宿主机本机可访问
+#   若改回网桥（bridge）并用 ports 映射（如 "20000:8088"），
+#   则需让容器内监听 0.0.0.0（host: "0.0.0.0" 或 --addr=0.0.0.0:8088）。
+# 也可在 docker-compose.yaml 用 command 覆盖，例如：
+#   command: ["--config=/app/config.yaml","--dir=/app/dashboard","--addr=127.0.0.1:8088"]
 host: "127.0.0.1"
-# 看板服务监听端口（可选）；留空或非正数默认 8088
 port: 8088
 
 # 看板服务的 HTTP 访问认证（Basic Auth）；密码留空表示不启用访问认证
