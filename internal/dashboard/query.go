@@ -39,6 +39,43 @@ func (s *Service) slotCutoff(day time.Time) int {
 	}
 }
 
+// reconstructBalance 以“最新一天的 balance_total”为锚点，按每日「充值−计费」净变动向前回推每日余额。
+// 说明：受限于没有历史余额快照接口，补采的历史日 balance_total 是“补采当时”的余额、不可用；
+// 故不再直接使用历史日的 balance_total，而是从最近一次真实余额倒推。忽略人工调整/冻结等非“充值-计费”变动，属近似。
+func (s *Service) reconstructBalance(fromDate string) (map[string]float64, error) {
+	todayStr := time.Now().In(s.loc).Format(dateLayout)
+	rows, err := s.db.DailyRange(fromDate, todayStr)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]float64)
+	if len(rows) == 0 {
+		return out, nil
+	}
+	byDate := make(map[string]store.DailyRow, len(rows))
+	for _, r := range rows {
+		byDate[r.PeriodDate] = r
+	}
+	latest := rows[len(rows)-1]
+	out[latest.PeriodDate] = latest.BalanceTotal
+	d, err := time.ParseInLocation(dateLayout, latest.PeriodDate, s.loc)
+	if err != nil {
+		return out, nil
+	}
+	for {
+		prev := d.AddDate(0, 0, -1)
+		prevKey := prev.Format(dateLayout)
+		if prevKey < fromDate {
+			break
+		}
+		cur := byDate[d.Format(dateLayout)]
+		net := cur.Recharge - cur.ActualCost
+		out[prevKey] = out[d.Format(dateLayout)] - net
+		d = prev
+	}
+	return out, nil
+}
+
 // StoreBoard 从 SQLite 读取「用户变更」看板数据。
 func (s *Service) StoreBoard(date string) (*Board, error) {
 	day, err := s.parseDay(date)
@@ -154,7 +191,11 @@ func (s *Service) StoreAmountBoard(date string) (*AmountBoard, error) {
 	} else if ok {
 		board.DayBilling = dr.ActualCost
 		board.DayRecharge = dr.Recharge
-		board.UserBalanceTotal = dr.BalanceTotal
+	}
+	if rec, err := s.reconstructBalance(ds); err == nil {
+		if v, ok := rec[ds]; ok {
+			board.UserBalanceTotal = v
+		}
 	}
 	monthStart := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, s.loc)
 	rows, err := s.db.DailyRange(monthStart.Format(dateLayout), ds)
@@ -218,17 +259,13 @@ func (s *Service) StoreAmountTrends(date string) (*AmountTrends, error) {
 
 	last30 := s.lastNDays(day, 30)
 	if len(last30) > 0 {
-		br, err := s.db.DailyRange(last30[0].Format(dateLayout), last30[len(last30)-1].Format(dateLayout))
+		rec, err := s.reconstructBalance(last30[0].Format(dateLayout))
 		if err != nil {
 			return nil, err
 		}
-		balByDate := make(map[string]float64, len(br))
-		for _, r := range br {
-			balByDate[r.PeriodDate] = r.BalanceTotal
-		}
 		for _, d := range last30 {
 			key := d.Format(dateLayout)
-			out.Balance30 = append(out.Balance30, DayValueF{Date: key, Value: balByDate[key]})
+			out.Balance30 = append(out.Balance30, DayValueF{Date: key, Value: rec[key]})
 		}
 	}
 	return out, nil
