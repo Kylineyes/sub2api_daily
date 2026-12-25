@@ -69,14 +69,14 @@ go run ./cmd/crawler --config config.yaml --out data
    cp config.example.yaml config.yaml
    # 编辑 config.yaml：base_url / account / password / host / port / http_auth_* 等
    ```
-   容器内监听地址由启动参数固定为 `0.0.0.0:8088`（以 `--addr` 为准），`config.yaml` 的 host/port 不改变容器内监听。
+   监听地址**完全由 `config.yaml` 的 `host`/`port` 决定**（Dockerfile 不再写死 `--addr`）。compose 使用 **host 网络（无端口映射）**：要被外部访问就把 `host` 设为 `0.0.0.0`（或指定网卡 IP），仅本机/反向代理则设 `127.0.0.1`。
 
 4. 构建并启动容器：
    ```bash
    docker compose up -d --build
    ```
 
-5. 访问：`http://<宿主机IP>:8088/`（若 `config.yaml` 配置了 `http_auth_password`，需 HTTP Basic 认证）。
+5. 访问：按 `config.yaml` 的 host/port 访问（如 `host: "0.0.0.0"`、`port: 8088` → `http://<宿主机IP>:8088/`；若配了 `http_auth_password` 需 HTTP Basic 认证）。
 
 6. 日志与停止：
    ```bash
@@ -84,7 +84,7 @@ go run ./cmd/crawler --config config.yaml --out data
    docker compose down
    ```
 
-说明：`Dockerfile` 直接使用发布包中已编译好的 linux 二进制，不在容器内编译；`config.yaml` 通过挂载只读注入容器。
+说明：`Dockerfile` 直接使用发布包中已编译好的 linux 二进制，不在容器内编译；`config.yaml` 通过挂载只读注入容器；容器用 **host 网络**（不支持 Docker Desktop 的 Windows/macOS，适合 Linux 服务器）。
 
 ## 指标沉淀与历史（SQLite 快照模式）
 

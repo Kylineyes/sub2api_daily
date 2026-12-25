@@ -6,6 +6,6 @@ WORKDIR /app
 COPY bin/dashboard /app/bin/dashboard
 COPY dashboard /app/dashboard
 COPY config.example.yaml /app/config.example.yaml
-EXPOSE 8088
 ENTRYPOINT ["/app/bin/dashboard"]
-CMD ["--config","/app/config.yaml","--dir","/app/dashboard","--addr","0.0.0.0:8088"]
+# 不写死监听地址：不带 --addr，则程序读取 config.yaml 的 host/port 监听。
+CMD ["--config","/app/config.yaml","--dir","/app/dashboard"]
