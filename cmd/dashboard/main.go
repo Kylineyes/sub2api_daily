@@ -111,6 +111,10 @@ func runServer() {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		// 静态资源禁用缓存，避免浏览器持有旧版 JS/CSS。
 		w.Header().Set("Cache-Control", "no-store, must-revalidate")
+		// 明确 SVG 的 MIME（部分系统 mime 表缺失 .svg，避免 favicon 不被识别）。
+		if strings.HasSuffix(strings.ToLower(r.URL.Path), ".svg") {
+			w.Header().Set("Content-Type", "image/svg+xml")
+		}
 		if r.URL.Path == "/" {
 			http.ServeFile(w, r, filepath.Join(*dir, "user-changes-today.html"))
 			return
