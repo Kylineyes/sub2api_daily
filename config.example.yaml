@@ -55,3 +55,11 @@ fetch_by_user: true
 fetch_workers: 4
 # 对外 HTTP 请求的全局并发（采集闸门）；1=全排队串行，越大越快但峰值越高
 request_concurrency: 2
+
+# 仅允许被指定父页面以 iframe 嵌入、禁止直接访问（true 开启）
+embed_only: false
+# 允许嵌入本页的父页面来源（scheme://host[:port]），可多个；embed_only=true 时必填
+frame_ancestors:
+  - "https://your-parent.example.com"
+# 可选：自动化/curl 免嵌入校验令牌（请求头 X-Embed-Bypass）；留空不启用
+embed_bypass_token: ""

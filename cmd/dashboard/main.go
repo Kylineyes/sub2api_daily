@@ -8,6 +8,7 @@ import (
 	"flag"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -129,8 +130,12 @@ func runServer() {
 	}
 	var handler http.Handler = mux
 	if cfg.AuthEnabled() {
-		handler = basicAuth(mux, cfg.HTTPAuthUsername, cfg.HTTPAuthPassword)
+		handler = basicAuth(handler, cfg.HTTPAuthUsername, cfg.HTTPAuthPassword)
 		log.Printf("已启用 HTTP 访问认证（用户名: %s）", cfg.HTTPAuthUsername)
+	}
+	if cfg.EmbedOnly {
+		handler = embedGuard(handler, cfg)
+		log.Printf("已启用嵌入保护：仅允许 %v 以 iframe 嵌入，禁止直接访问", cfg.FrameAncestors)
 	}
 	log.Printf("看板服务启动: http://%s  (dir=%s)", displayAddr, *dir)
 	if err := http.ListenAndServe(listenAddr, handler); err != nil {
@@ -174,4 +179,58 @@ func basicAuth(next http.Handler, username, password string) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+// embedGuard 仅允许被指定父页面以 iframe 嵌入，禁止直接顶层访问。
+// 规则：同源子资源/接口放行；iframe 首帧且 Referer 命中允许来源放行；其余（直接打开/跨站）拒绝。
+// 并设置 CSP frame-ancestors，限制“谁能嵌”。
+func embedGuard(next http.Handler, cfg *config.Config) http.Handler {
+	allowed := make(map[string]bool, len(cfg.FrameAncestors))
+	for _, o := range cfg.FrameAncestors {
+		allowed[normalizeOrigin(o)] = true
+	}
+	csp := "frame-ancestors 'self'"
+	if len(cfg.FrameAncestors) > 0 {
+		csp += " " + strings.Join(cfg.FrameAncestors, " ")
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", csp)
+		if cfg.EmbedBypassToken != "" && r.Header.Get("X-Embed-Bypass") == cfg.EmbedBypassToken {
+			next.ServeHTTP(w, r)
+			return
+		}
+		site := r.Header.Get("Sec-Fetch-Site")
+		dest := r.Header.Get("Sec-Fetch-Dest")
+		if site == "same-origin" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if dest == "iframe" && allowed[refererOrigin(r.Header.Get("Referer"))] {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte("403 Forbidden: 请通过授权页面嵌入访问"))
+	})
+}
+
+// normalizeOrigin 归一化来源为 scheme://host[:port]（小写、去尾斜杠）。
+func normalizeOrigin(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return strings.ToLower(strings.TrimRight(raw, "/"))
+	}
+	return strings.ToLower(u.Scheme + "://" + u.Host)
+}
+
+// refererOrigin 取 Referer 的来源（scheme://host[:port]）。
+func refererOrigin(ref string) string {
+	if ref == "" {
+		return ""
+	}
+	return normalizeOrigin(ref)
 }

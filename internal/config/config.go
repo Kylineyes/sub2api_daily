@@ -49,6 +49,12 @@ type Config struct {
 	FetchWorkers int `yaml:"fetch_workers"`
 	// RequestConcurrency 对外 HTTP 请求的全局并发（采集闸门），默认 1（全部排队、串行）
 	RequestConcurrency int `yaml:"request_concurrency"`
+	// EmbedOnly 仅允许被指定父页面以 iframe 嵌入，禁止直接顶层访问
+	EmbedOnly bool `yaml:"embed_only"`
+	// FrameAncestors 允许嵌入本页的父页面来源列表（scheme://host[:port]）
+	FrameAncestors []string `yaml:"frame_ancestors"`
+	// EmbedBypassToken 免嵌入校验的请求头令牌（X-Embed-Bypass），用于 curl/自动化；留空不启用
+	EmbedBypassToken string `yaml:"embed_bypass_token"`
 }
 
 // applyDefaults 填充可选配置的默认值并做基础归一化。
