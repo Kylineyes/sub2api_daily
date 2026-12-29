@@ -32,7 +32,10 @@ func TestAutoReloginOnTokenExpired(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
 
-	cfg := &config.Config{BaseURL: srv.URL, Account: "a@b.com", Password: "x", HTTPTimeoutSeconds: 5, RequestConcurrency: 1}
+	cfg := &config.Config{
+		BaseURL: srv.URL, Account: "a@b.com", Password: "x",
+		HTTPTimeoutSeconds: 5, RequestConcurrency: 1,
+	}
 	c, err := New(cfg)
 	if err != nil {
 		t.Fatalf("New: %v", err)

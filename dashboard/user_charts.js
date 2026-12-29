@@ -27,9 +27,9 @@ function drawUserTrendChart(canvasId, points, color, label) {
         data: values,
         borderColor: color,
         backgroundColor: color,
-        borderWidth: 2,
-        pointRadius: values.length <= 2 ? CHART_POINT_RADIUS : 0,
-        tension: 0.25,
+        borderWidth: CHART_BORDER_WIDTH,
+        pointRadius: values.length <= CHART_SPARSE_POINT_THRESHOLD ? CHART_POINT_RADIUS : 0,
+        tension: CHART_LINE_TENSION,
         fill: false
       }]
     },
@@ -58,7 +58,7 @@ function drawUserTrendChart(canvasId, points, color, label) {
           ticks: {
             maxRotation: 0,
             autoSkip: true,
-            maxTicksLimit: 10,
+            maxTicksLimit: CHART_MAX_TICKS_LONG,
             font: { size: CHART_Y_TICK_FONT }
           }
         },
@@ -75,7 +75,7 @@ function renderUserTrends(data) {
   var tu = (data && data.total_users_series) ? data.total_users_series : [];
   var pu = (data && data.paying_users_series) ? data.paying_users_series : [];
   var db = (data && data.daily_billing) ? data.daily_billing : [];
-  drawUserTrendChart("chart-month-users", tu, "#4f46e5", "总用户数");
+  drawUserTrendChart("chart-month-users", tu, CHART_COLOR_INDIGO, "总用户数");
   drawUserTrendDual("chart-daily-paying", pu, db);
 }
 
@@ -83,6 +83,22 @@ function renderUserTrends(data) {
 function renderUserTrendsError() {
   destroyUserTrendCharts();
 }
+
+// makeUserDataset 构造单条趋势数据集的统一样式（颜色、线宽、稀疏点规则）。
+function makeUserDataset(label, data, color, yAxisID) {
+  return {
+    label: label,
+    data: data,
+    borderColor: color,
+    backgroundColor: color,
+    borderWidth: CHART_BORDER_WIDTH,
+    pointRadius: data.length <= CHART_SPARSE_POINT_THRESHOLD ? CHART_POINT_RADIUS : 0,
+    tension: CHART_LINE_TENSION,
+    fill: false,
+    yAxisID: yAxisID
+  };
+}
+
 // drawUserTrendDual 绘制“每日消费用户数（左轴）+ 每日消费金额（右轴副轴）”双轴折线。
 function drawUserTrendDual(canvasId, payingPoints, billingPoints) {
   var canvas = document.getElementById(canvasId);
@@ -105,8 +121,8 @@ function drawUserTrendDual(canvasId, payingPoints, billingPoints) {
     data: {
       labels: labels,
       datasets: [
-        { label: "消费用户数", data: pay, borderColor: "#128a4f", backgroundColor: "#128a4f", borderWidth: 2, pointRadius: pay.length <= 2 ? CHART_POINT_RADIUS : 0, tension: 0.25, fill: false, yAxisID: "y" },
-        { label: "消费金额", data: bill, borderColor: "#b45309", backgroundColor: "#b45309", borderWidth: 2, pointRadius: bill.length <= 2 ? CHART_POINT_RADIUS : 0, tension: 0.25, fill: false, yAxisID: "y1" }
+        makeUserDataset("消费用户数", pay, CHART_COLOR_GREEN, "y"),
+        makeUserDataset("消费金额", bill, CHART_COLOR_ORANGE, "y1")
       ]
     },
     options: {
@@ -115,7 +131,10 @@ function drawUserTrendDual(canvasId, payingPoints, billingPoints) {
       animation: false,
       interaction: { mode: "index", intersect: false },
       plugins: {
-        legend: { display: true, position: "top", labels: { boxWidth: 10, font: { size: CHART_Y_TICK_FONT } } },
+        legend: {
+          display: true, position: "top",
+          labels: { boxWidth: CHART_LEGEND_BOX_WIDTH, font: { size: CHART_Y_TICK_FONT } }
+        },
         tooltip: {
           mode: "index",
           intersect: false,
@@ -124,7 +143,10 @@ function drawUserTrendDual(canvasId, payingPoints, billingPoints) {
             title: function (items) { return items.length ? items[0].label : ""; },
             label: function (ctx) {
               if (ctx.dataset.yAxisID === "y1") {
-                return ctx.dataset.label + "：¥" + Number(ctx.parsed.y).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                return ctx.dataset.label + "：¥" +
+                  Number(ctx.parsed.y).toLocaleString("zh-CN", {
+                    minimumFractionDigits: 2, maximumFractionDigits: 2
+                  });
               }
               return ctx.dataset.label + "：" + Number(ctx.parsed.y).toLocaleString("zh-CN");
             }
@@ -132,9 +154,28 @@ function drawUserTrendDual(canvasId, payingPoints, billingPoints) {
         }
       },
       scales: {
-        x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: CHART_Y_TICK_FONT } } },
-        y: { position: "left", beginAtZero: true, ticks: { font: { size: CHART_Y_TICK_FONT } }, title: { display: true, text: "用户数", font: { size: CHART_Y_TICK_FONT } } },
-        y1: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, ticks: { font: { size: CHART_Y_TICK_FONT }, callback: function (v) { return "¥" + Number(v).toLocaleString("zh-CN"); } }, title: { display: true, text: "金额", font: { size: CHART_Y_TICK_FONT } } }
+        x: {
+          grid: { display: false },
+          ticks: {
+            maxRotation: 0, autoSkip: true,
+            maxTicksLimit: CHART_MAX_TICKS_LONG,
+            font: { size: CHART_Y_TICK_FONT }
+          }
+        },
+        y: {
+          position: "left", beginAtZero: true,
+          ticks: { font: { size: CHART_Y_TICK_FONT } },
+          title: { display: true, text: "用户数", font: { size: CHART_Y_TICK_FONT } }
+        },
+        y1: {
+          position: "right", beginAtZero: true,
+          grid: { drawOnChartArea: false },
+          ticks: {
+            font: { size: CHART_Y_TICK_FONT },
+            callback: function (v) { return "¥" + Number(v).toLocaleString("zh-CN"); }
+          },
+          title: { display: true, text: "金额", font: { size: CHART_Y_TICK_FONT } }
+        }
       }
     }
   });

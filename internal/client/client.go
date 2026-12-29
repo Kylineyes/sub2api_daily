@@ -9,7 +9,6 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -20,11 +19,14 @@ import (
 // userAgent 是访问管理端时固定的客户端标识。
 const userAgent = "sub2api-daily-crawler/1.0"
 
+// loginPath 是登录接口路径（重新登录时避免递归）。
+const loginPath = "/api/v1/auth/login"
+
 // Client 是 sub2api 管理端 HTTP 客户端。
 type Client struct {
-	baseURL  string
-	http     *http.Client
-	sem      chan struct{} // 采集闸门：所有对外请求按此信号量排队
+	baseURL string
+	http    *http.Client
+	sem     chan struct{} // 采集闸门：所有对外请求按此信号量排队
 
 	tokenMu  sync.RWMutex
 	token    string
@@ -103,9 +105,6 @@ func truncate(s string, max int) string {
 	return s[:max]
 }
 
-// loginPath 是登录接口路径（重新登录时避免递归）。
-const loginPath = "/api/v1/auth/login"
-
 // do 发起请求；若因 access_token 过期(401/TOKEN_EXPIRED)失败，则自动重新登录并重试一次。
 func (c *Client) do(method, path string, query url.Values, body any) (json.RawMessage, error) {
 	tok := c.getToken()
@@ -169,7 +168,8 @@ func (c *Client) doOnce(method, path string, query url.Values, body any) (json.R
 	}
 	var env envelope
 	if err := json.Unmarshal(raw, &env); err != nil {
-		return nil, fmt.Errorf("%s %s 响应解析失败(HTTP %d): %s", method, path, resp.StatusCode, truncate(string(raw), 300))
+		return nil, fmt.Errorf("%s %s 响应解析失败(HTTP %d): %s",
+			method, path, resp.StatusCode, truncate(string(raw), 300))
 	}
 	if !isSuccessCode(env.Code) || resp.StatusCode >= 400 {
 		return nil, fmt.Errorf(
@@ -183,7 +183,7 @@ func (c *Client) doOnce(method, path string, query url.Values, body any) (json.R
 
 // Login 使用管理员账号密码登录并保存 access_token。
 func (c *Client) Login(account, password string) error {
-	data, err := c.do(http.MethodPost, "/api/v1/auth/login", nil, map[string]string{
+	data, err := c.do(http.MethodPost, loginPath, nil, map[string]string{
 		"email":    account,
 		"password": password,
 	})
@@ -207,125 +207,4 @@ func (c *Client) Login(account, password string) error {
 // GetData 发起 GET 请求并返回响应中的 data 原始 JSON。
 func (c *Client) GetData(path string, query url.Values) (json.RawMessage, error) {
 	return c.do(http.MethodGet, path, query, nil)
-}
-
-// PageData 是分页响应 data 的结构。
-type PageData struct {
-	Items    []json.RawMessage `json:"items"`
-	Total    int64             `json:"total"`
-	Page     int               `json:"page"`
-	PageSize int               `json:"page_size"`
-	Pages    int               `json:"pages"`
-}
-
-// cloneQuery 复制查询参数，避免并发请求相互修改。
-func cloneQuery(in url.Values) url.Values {
-	out := url.Values{}
-	for k, vs := range in {
-		for _, v := range vs {
-			out.Add(k, v)
-		}
-	}
-	return out
-}
-
-// getPage 拉取单页数据，失败时对可重试错误做退避重试。
-func (c *Client) getPage(path string, query url.Values, page, pageSize int) (PageData, error) {
-	var lastErr error
-	for attempt := 0; attempt < 3; attempt++ {
-		q := cloneQuery(query)
-		q.Set("page", strconv.Itoa(page))
-		q.Set("page_size", strconv.Itoa(pageSize))
-		data, err := c.GetData(path, q)
-		if err == nil {
-			var p PageData
-			if uerr := json.Unmarshal(data, &p); uerr != nil {
-				return PageData{}, fmt.Errorf("解析分页数据失败(%s 第 %d 页): %w", path, page, uerr)
-			}
-			return p, nil
-		}
-		lastErr = err
-		if !isRetryable(err) {
-			break
-		}
-		time.Sleep(time.Duration(attempt+1) * 300 * time.Millisecond)
-	}
-	return PageData{}, lastErr
-}
-
-// isRetryable 判断错误是否适合重试（限流、网关错误、超时等）。
-func isRetryable(err error) bool {
-	if err == nil {
-		return false
-	}
-	s := strings.ToLower(err.Error())
-	return strings.Contains(s, "429") || strings.Contains(s, "502") || strings.Contains(s, "503") ||
-		strings.Contains(s, "timeout") || strings.Contains(s, "请求失败")
-}
-
-// GetAllItems 并发拉取分页接口的全部条目（原始 JSON），默认并发 4。
-func (c *Client) GetAllItems(path string, query url.Values, pageSize int) ([]json.RawMessage, error) {
-	return c.GetAllItemsConcurrency(path, query, pageSize, 4)
-}
-
-// GetAllItemsConcurrency 以指定并发度拉取分页接口的全部条目（原始 JSON）。
-func (c *Client) GetAllItemsConcurrency(path string, query url.Values, pageSize, maxWorkers int) ([]json.RawMessage, error) {
-	if pageSize <= 0 {
-		pageSize = 100
-	}
-	first, err := c.getPage(path, query, 1, pageSize)
-	if err != nil {
-		return nil, err
-	}
-	if len(first.Items) == 0 {
-		return nil, nil
-	}
-	if first.Pages <= 1 {
-		return first.Items, nil
-	}
-	totalPages := first.Pages
-	results := make([][]json.RawMessage, totalPages)
-	results[0] = first.Items
-	workers := maxWorkers
-	if workers <= 0 {
-		workers = 4
-	}
-	if workers > totalPages-1 {
-		workers = totalPages - 1
-	}
-	jobs := make(chan int)
-	var wg sync.WaitGroup
-	var errMu sync.Mutex
-	var firstErr error
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for pg := range jobs {
-				p, e := c.getPage(path, query, pg, pageSize)
-				if e != nil {
-					errMu.Lock()
-					if firstErr == nil {
-						firstErr = e
-					}
-					errMu.Unlock()
-					continue
-				}
-				results[pg-1] = p.Items
-			}
-		}()
-	}
-	for pg := 2; pg <= totalPages; pg++ {
-		jobs <- pg
-	}
-	close(jobs)
-	wg.Wait()
-	if firstErr != nil {
-		return nil, firstErr
-	}
-	var all []json.RawMessage
-	for _, r := range results {
-		all = append(all, r...)
-	}
-	return all, nil
 }

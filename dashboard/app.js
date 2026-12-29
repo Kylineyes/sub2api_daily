@@ -50,7 +50,10 @@ function loadAll(date) {
     { url: "/api/dashboard/amount-changes", onData: renderAmount, onErr: renderAmountError, sample: AMOUNT_SAMPLE },
     { url: "/api/dashboard/consumption-top", onData: renderTop, onErr: renderTopError, sample: SAMPLE_TOP },
     { url: "/api/dashboard/model-trends", onData: renderTrends, onErr: renderTrendsError, sample: SAMPLE_TRENDS },
-    { url: "/api/dashboard/amount-trends", onData: renderAmountTrends, onErr: renderAmountTrendsError, sample: AMOUNT_TRENDS_SAMPLE },
+    {
+      url: "/api/dashboard/amount-trends",
+      onData: renderAmountTrends, onErr: renderAmountTrendsError, sample: AMOUNT_TRENDS_SAMPLE
+    },
     { url: "/api/dashboard/user-trends", onData: renderUserTrends, onErr: renderUserTrendsError, sample: SAMPLE }
   ];
   var results = [];

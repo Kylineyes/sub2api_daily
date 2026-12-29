@@ -101,11 +101,24 @@ var AMOUNT_TRENDS_SAMPLE = (function () {
     b += 100 - (300 + d * 20);
     bal.push({ date: ds, value: Math.round(b * 100) / 100 });
   }
+  // 近30天每日计费/充值示例（逐日当日值）。
+  var db30 = [], dr30 = [];
+  var end = new Date(2026, 11, 18);
+  for (var i = 29; i >= 0; i--) {
+    var dt = new Date(end.getTime());
+    dt.setDate(end.getDate() - i);
+    var dstr = dt.getFullYear() + "-" + ("0" + (dt.getMonth() + 1)).slice(-2) + "-" +
+      ("0" + dt.getDate()).slice(-2);
+    db30.push({ date: dstr, value: Math.round((260 + (i % 7) * 35) * 100) / 100 });
+    dr30.push({ date: dstr, value: Math.round((360 + (i % 5) * 55) * 100) / 100 });
+  }
   return {
     date: "2026-12-18",
     cutoff: SLOTS_PER_DAY - 1,
     day_billing: day,
     day_recharge: rday,
+    daily_billing_30: db30,
+    daily_recharge_30: dr30,
     month_billing: mb,
     month_recharge: mr,
     balance_30d: bal

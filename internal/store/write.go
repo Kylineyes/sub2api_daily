@@ -3,15 +3,18 @@ package store
 import "database/sql"
 
 const upsertHourlySQL = `INSERT INTO hourly_metrics
-(period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,recharge,updated_at)
+(period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
+total_tokens,actual_cost,recharge,updated_at)
 VALUES (?,?,?,?,?,?,?,?,?,datetime('now'))
 ON CONFLICT(period_start) DO UPDATE SET
   requests=excluded.requests, input_tokens=excluded.input_tokens, output_tokens=excluded.output_tokens,
   cache_creation_tokens=excluded.cache_creation_tokens, cache_read_tokens=excluded.cache_read_tokens,
-  total_tokens=excluded.total_tokens, actual_cost=excluded.actual_cost, recharge=excluded.recharge, updated_at=datetime('now')`
+  total_tokens=excluded.total_tokens, actual_cost=excluded.actual_cost, recharge=excluded.recharge,
+  updated_at=datetime('now')`
 
 const upsertDailySQL = `INSERT INTO daily_metrics
-(period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total,updated_at)
+(period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
+total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total,updated_at)
 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,datetime('now'))
 ON CONFLICT(period_date) DO UPDATE SET
   requests=excluded.requests, input_tokens=excluded.input_tokens, output_tokens=excluded.output_tokens,
@@ -69,8 +72,9 @@ func (d *DB) SaveDay(drow DailyRow, models []ModelDayRow, users []UserDayRow) er
 		return err
 	}
 	for _, u := range users {
-		if _, err := tx.Exec(
-			`INSERT INTO user_daily(period_date,user_id,email,username,role,status,total_recharged,balance,created_at,last_active_at,day_cost,day_tokens,is_new)
+		if _, err := tx.Exec(`INSERT INTO user_daily
+(period_date,user_id,email,username,role,status,total_recharged,balance,created_at,
+last_active_at,day_cost,day_tokens,is_new)
 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			u.PeriodDate, u.UserID, u.Email, u.Username, u.Role, u.Status, u.TotalRecharged, u.Balance,
 			u.CreatedAt, nullIfEmpty(u.LastActiveAt), u.DayCost, u.DayTokens, u.IsNew); err != nil {

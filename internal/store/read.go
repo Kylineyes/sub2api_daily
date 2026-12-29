@@ -5,7 +5,9 @@ import "database/sql"
 // DailyForDate 取某天的日汇总；不存在返回 ok=false。
 func (d *DB) DailyForDate(date string) (DailyRow, bool, error) {
 	var r DailyRow
-	err := d.sql.QueryRow(`SELECT period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total
+	err := d.sql.QueryRow(`SELECT
+period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
+total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total
 FROM daily_metrics WHERE period_date = ?`, date).Scan(
 		&r.PeriodDate, &r.Requests, &r.InputTokens, &r.OutputTokens, &r.CacheCreationTokens, &r.CacheReadTokens,
 		&r.TotalTokens, &r.ActualCost, &r.NewUsers, &r.PayingUsers, &r.TotalUsers, &r.Recharge, &r.BalanceTotal)
@@ -20,8 +22,11 @@ FROM daily_metrics WHERE period_date = ?`, date).Scan(
 
 // DailyRange 取 [startDate,endDate]（含）的日汇总，按日期升序。
 func (d *DB) DailyRange(startDate, endDate string) ([]DailyRow, error) {
-	rows, err := d.sql.Query(`SELECT period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total
-FROM daily_metrics WHERE period_date >= ? AND period_date <= ? ORDER BY period_date ASC`, startDate, endDate)
+	rows, err := d.sql.Query(`SELECT
+period_date,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
+total_tokens,actual_cost,new_users,paying_users,total_users,recharge,balance_total
+FROM daily_metrics
+WHERE period_date >= ? AND period_date <= ? ORDER BY period_date ASC`, startDate, endDate)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +46,9 @@ FROM daily_metrics WHERE period_date >= ? AND period_date <= ? ORDER BY period_d
 
 // UsersForDate 取某天的逐用户快照。
 func (d *DB) UsersForDate(date string) ([]UserDayRow, error) {
-	rows, err := d.sql.Query(`SELECT period_date,user_id,email,username,role,status,total_recharged,balance,created_at,last_active_at,day_cost,day_tokens,is_new
+	rows, err := d.sql.Query(`SELECT
+period_date,user_id,email,username,role,status,total_recharged,balance,
+created_at,last_active_at,day_cost,day_tokens,is_new
 FROM user_daily WHERE period_date = ?`, date)
 	if err != nil {
 		return nil, err
@@ -65,7 +72,8 @@ FROM user_daily WHERE period_date = ?`, date)
 
 // ModelDailyForDate 取某天的分模型日汇总（按计费金额降序）。
 func (d *DB) ModelDailyForDate(date string) ([]ModelDayRow, error) {
-	rows, err := d.sql.Query(`SELECT period_date,model,requests,tokens,actual_cost
+	rows, err := d.sql.Query(`SELECT
+period_date,model,requests,tokens,actual_cost
 FROM model_daily WHERE period_date = ? ORDER BY actual_cost DESC`, date)
 	if err != nil {
 		return nil, err
@@ -84,7 +92,9 @@ FROM model_daily WHERE period_date = ? ORDER BY actual_cost DESC`, date)
 
 // HourlyForDay 取某天的逐小时汇总，按小时升序。
 func (d *DB) HourlyForDay(day string) ([]HourlyRow, error) {
-	rows, err := d.sql.Query(`SELECT period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,total_tokens,actual_cost,recharge
+	rows, err := d.sql.Query(`SELECT
+period_start,requests,input_tokens,output_tokens,cache_creation_tokens,cache_read_tokens,
+total_tokens,actual_cost,recharge
 FROM hourly_metrics WHERE substr(period_start,1,10) = ? ORDER BY period_start ASC`, day)
 	if err != nil {
 		return nil, err
@@ -104,7 +114,8 @@ FROM hourly_metrics WHERE substr(period_start,1,10) = ? ORDER BY period_start AS
 
 // ModelHourlyForDay 取某天的分模型小时明细。
 func (d *DB) ModelHourlyForDay(day string) ([]ModelHourRow, error) {
-	rows, err := d.sql.Query(`SELECT period_start,model,requests,tokens,actual_cost
+	rows, err := d.sql.Query(`SELECT
+period_start,model,requests,tokens,actual_cost
 FROM model_hourly WHERE substr(period_start,1,10) = ? ORDER BY period_start ASC`, day)
 	if err != nil {
 		return nil, err

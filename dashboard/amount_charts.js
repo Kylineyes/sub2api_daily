@@ -21,9 +21,9 @@ function drawAmountLine(canvasId, labels, values, color, label) {
         data: values,
         borderColor: color,
         backgroundColor: color,
-        borderWidth: 2,
-        pointRadius: values.length <= 2 ? CHART_POINT_RADIUS : 0,
-        tension: 0.25,
+        borderWidth: CHART_BORDER_WIDTH,
+        pointRadius: values.length <= CHART_SPARSE_POINT_THRESHOLD ? CHART_POINT_RADIUS : 0,
+        tension: CHART_LINE_TENSION,
         fill: false
       }]
     },
@@ -51,7 +51,11 @@ function drawAmountLine(canvasId, labels, values, color, label) {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: CHART_Y_TICK_FONT } }
+          ticks: {
+            maxRotation: 0, autoSkip: true,
+            maxTicksLimit: CHART_MAX_TICKS_LONG,
+            font: { size: CHART_Y_TICK_FONT }
+          }
         },
         y: {
           beginAtZero: false,
@@ -83,17 +87,23 @@ function renderAmountTrends(data) {
   var dayBill = (data && data.day_billing) ? data.day_billing.slice(0, cutoff + 1) : [];
   var dayRech = (data && data.day_recharge) ? data.day_recharge.slice(0, cutoff + 1) : [];
   drawAmountLine2("chart-day-billing", SLOT_LABELS.slice(0, cutoff + 1), [
-    { label: "当天计费金额", color: "#b45309", values: dayBill },
-    { label: "当天充值金额", color: "#128a4f", values: dayRech }
+    { label: "当天计费金额", color: CHART_COLOR_ORANGE, values: dayBill },
+    { label: "当天充值金额", color: CHART_COLOR_GREEN, values: dayRech }
+  ]);
+  var db30 = toMoneySeries((data && data.daily_billing_30) ? data.daily_billing_30 : []);
+  var dr30 = toMoneySeries((data && data.daily_recharge_30) ? data.daily_recharge_30 : []);
+  drawAmountLine2("chart-30d-billing", db30.labels, [
+    { label: "每日计费金额", color: CHART_COLOR_ORANGE, values: db30.values },
+    { label: "每日充值金额", color: CHART_COLOR_GREEN, values: dr30.values }
   ]);
   var mb = toMoneySeries((data && data.month_billing) ? data.month_billing : []);
   var mr = toMoneySeries((data && data.month_recharge) ? data.month_recharge : []);
   drawAmountLine2("chart-month-billing", mb.labels, [
-    { label: "当月计费总金额", color: "#4f46e5", values: mb.values },
-    { label: "当月充值总金额", color: "#128a4f", values: mr.values }
+    { label: "当月计费总金额", color: CHART_COLOR_INDIGO, values: mb.values },
+    { label: "当月充值总金额", color: CHART_COLOR_GREEN, values: mr.values }
   ]);
   var bal = toMoneySeries((data && data.balance_30d) ? data.balance_30d : []);
-  drawAmountLine("chart-month-balance", bal.labels, bal.values, "#128a4f", "残留总金额");
+  drawAmountLine("chart-month-balance", bal.labels, bal.values, CHART_COLOR_GREEN, "残留总金额");
 }
 
 // renderAmountTrendsError 清空金额趋势图。
@@ -112,9 +122,9 @@ function drawAmountLine2(canvasId, labels, seriesList) {
       data: s.values,
       borderColor: s.color,
       backgroundColor: s.color,
-      borderWidth: 2,
-      pointRadius: s.values.length <= 2 ? CHART_POINT_RADIUS : 0,
-      tension: 0.25,
+      borderWidth: CHART_BORDER_WIDTH,
+      pointRadius: s.values.length <= CHART_SPARSE_POINT_THRESHOLD ? CHART_POINT_RADIUS : 0,
+      tension: CHART_LINE_TENSION,
       fill: false
     });
   }
@@ -127,7 +137,10 @@ function drawAmountLine2(canvasId, labels, seriesList) {
       animation: false,
       interaction: { mode: "index", intersect: false },
       plugins: {
-        legend: { display: true, position: "top", labels: { boxWidth: 10, font: { size: CHART_Y_TICK_FONT } } },
+        legend: {
+          display: true, position: "top",
+          labels: { boxWidth: CHART_LEGEND_BOX_WIDTH, font: { size: CHART_Y_TICK_FONT } }
+        },
         tooltip: {
           mode: "index",
           intersect: false,
@@ -145,7 +158,11 @@ function drawAmountLine2(canvasId, labels, seriesList) {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 10, font: { size: CHART_Y_TICK_FONT } }
+          ticks: {
+            maxRotation: 0, autoSkip: true,
+            maxTicksLimit: CHART_MAX_TICKS_LONG,
+            font: { size: CHART_Y_TICK_FONT }
+          }
         },
         y: {
           beginAtZero: false,

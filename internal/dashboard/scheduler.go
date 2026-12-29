@@ -14,6 +14,14 @@ const (
 	cleanupMinute = 15
 )
 
+// 采集重试参数（避免魔法数字）。
+const (
+	// collectRetryAttempts 是单次采集失败后的最大尝试次数（含首次）。
+	collectRetryAttempts = 3
+	// collectRetryBackoff 是采集重试的退避基数（按次数线性递增）。
+	collectRetryBackoff = time.Second
+)
+
 // StartBackground 启动定时轮询与历史清理（若配置启用）。
 func (s *Service) StartBackground(ctx context.Context) {
 	if !s.cfg.PollingOn() {
@@ -22,7 +30,8 @@ func (s *Service) StartBackground(ctx context.Context) {
 	}
 	go s.pollLoop(ctx)
 	go s.cleanupLoop(ctx)
-	log.Printf("定时轮询已启用：每小时 :%02d 与 :%02d 采集，:%02d 清理历史（保留 %d 天）", pollMinute, pollMinute2, cleanupMinute, s.cfg.RetentionDays)
+	log.Printf("定时轮询已启用：每小时 :%02d 与 :%02d 采集，:%02d 清理历史（保留 %d 天）",
+		pollMinute, pollMinute2, cleanupMinute, s.cfg.RetentionDays)
 }
 
 // nextAt 返回严格晚于 t 的下一个“小时:minute”时刻。
@@ -97,10 +106,10 @@ func (s *Service) runScheduledPoll(now time.Time) {
 	}
 }
 
-// retryCollect 失败重试最多 3 次（递增退避），并记录重试日志。
+// retryCollect 失败重试（最多 collectRetryAttempts 次，递增退避），并记录重试日志。
 func (s *Service) retryCollect(name string, fn func() error) error {
 	var err error
-	for attempt := 1; attempt <= 3; attempt++ {
+	for attempt := 1; attempt <= collectRetryAttempts; attempt++ {
 		if err = fn(); err == nil {
 			if attempt > 1 {
 				log.Printf("[%s] 第 %d 次重试成功", name, attempt)
@@ -108,7 +117,7 @@ func (s *Service) retryCollect(name string, fn func() error) error {
 			return nil
 		}
 		log.Printf("[%s] 第 %d 次采集失败: %v", name, attempt, err)
-		time.Sleep(time.Duration(attempt) * time.Second)
+		time.Sleep(time.Duration(attempt) * collectRetryBackoff)
 	}
 	return err
 }
@@ -126,7 +135,6 @@ func (s *Service) StartRebuild(date string) bool {
 		return false
 	}
 	s.rebuildSt[key] = "running"
-	s.rebuildAt[key] = time.Now()
 	s.rebuildMu.Unlock()
 
 	go func() {
@@ -137,7 +145,6 @@ func (s *Service) StartRebuild(date string) bool {
 		} else {
 			s.rebuildSt[key] = "done"
 		}
-		s.rebuildAt[key] = time.Now()
 		s.rebuildMu.Unlock()
 		log.Printf("数据重刷(%s)结束，err=%v", key, err)
 	}()

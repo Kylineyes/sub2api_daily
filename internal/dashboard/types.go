@@ -7,22 +7,26 @@ const (
 	dateLayout = "2006-01-02"
 	// boardPageSize 是看板聚合时的分页大小（服务端上限 1000）。
 	boardPageSize = 1000
-	// cacheTTL 是用户与用量明细短时缓存的有效期。
+	// cacheTTL 是用户列表短时缓存的有效期。
 	cacheTTL = 60 * time.Second
-	// trendCacheTTL 是「当月用户趋势」结果的缓存有效期（计算较慢，缓存更久）。
-	trendCacheTTL = 10 * time.Minute
 	// suspicionLimit 是可疑用户明细最多展示的条数。
 	suspicionLimit = 10
 	// topLimit 是消费 Top 榜的条数。
 	topLimit = 3
-	// hoursPerDay 表示一天的小时数，用于逐小时序列。
-	hoursPerDay = 24
 	// slotsPerDay 表示一天的 10 分钟槽数（144）。
 	slotsPerDay = 144
 	// cutoffNoData 表示所选日期尚未开始，无任何时间点。
 	cutoffNoData = -1
 	// payingUserThreshold 是「消费用户」的实际计费金额阈值。
 	payingUserThreshold = 1.0
+)
+
+const (
+	// 采集相关的默认参数（避免魔法数字散落）。
+	// defaultFetchWorkers 是按用户拉取用量明细时的默认并发数。
+	defaultFetchWorkers = 4
+	// usagePrefetchCap 是用量明细切片的初始预估容量。
+	usagePrefetchCap = 4096
 )
 
 const (
@@ -38,10 +42,7 @@ const (
 	// 管理端接口路径。
 	apiPathAdminUsers       = "/api/v1/admin/users"
 	apiPathAdminUsage       = "/api/v1/admin/usage"
-	apiPathAdminUsageStats  = "/api/v1/admin/usage/stats"
 	apiPathAdminRedeemCodes = "/api/v1/admin/redeem-codes"
-	// apiPathAdminUserBreakdown 是「按用户拆分」聚合接口（可按日统计消费用户）。
-	apiPathAdminUserBreakdown = "/api/v1/admin/dashboard/user-breakdown"
 )
 
 // IDSet 表示用户 ID 集合，用于黑名单等语义化传参。
@@ -81,6 +82,10 @@ type AmountTrends struct {
 	MonthRecharge []DayValueF `json:"month_recharge"`
 	// Balance30 是近 30 天每日用户残留总金额（以当前余额按每日净变动回推，近似；仅窗口终点为今天时有值）。
 	Balance30 []DayValueF `json:"balance_30d"`
+	// DailyBilling30 是近 30 天每日计费金额（逐日当日值，剔除黑名单）。
+	DailyBilling30 []DayValueF `json:"daily_billing_30"`
+	// DailyRecharge30 是近 30 天每日充值金额（逐日当日值，余额兑换码入账，剔除黑名单）。
+	DailyRecharge30 []DayValueF `json:"daily_recharge_30"`
 }
 
 // Board 是「用户变更」看板数据。
@@ -188,31 +193,4 @@ type apiRedeemCode struct {
 type usersCacheEntry struct {
 	items []apiUser
 	exp   time.Time
-}
-
-// usageCacheEntry 是用量明细缓存项。
-type usageCacheEntry struct {
-	items []apiUsage
-	exp   time.Time
-}
-
-// utrendCacheEntry 是「近30天用户趋势」缓存项。
-type utrendCacheEntry struct {
-	item *UserTrend
-	exp  time.Time
-}
-
-// amountCacheEntry 是「金额趋势」缓存项。
-type amountCacheEntry struct {
-	item *AmountTrends
-	exp  time.Time
-}
-
-// modelHourAgg 是单个模型按小时聚合的中间结果。
-type modelHourAgg struct {
-	totalTokens int64
-	totalCost   float64
-	requests    [hoursPerDay]int64
-	tokens      [hoursPerDay]int64
-	cost        [hoursPerDay]float64
 }

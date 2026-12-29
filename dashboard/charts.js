@@ -8,14 +8,14 @@ var METRICS = [
   {
     key: "tokens",
     label: "token消耗量(M)",
-    color: "#128a4f",
+    color: CHART_COLOR_GREEN,
     divisor: TOKENS_PER_M,
     unit: "M"
   },
   {
     key: "actual_cost",
     label: "实际计费金额",
-    color: "#b45309"
+    color: CHART_COLOR_ORANGE
   }
 ];
 
@@ -106,7 +106,7 @@ function renderTrends(data) {
       if (METRICS[m].unit) {
         yTicks.callback = function (v) { return v + METRICS[m].unit; };
       }
-      var pointRadius = values.length <= 2 ? CHART_POINT_RADIUS : 0;
+      var pointRadius = values.length <= CHART_SPARSE_POINT_THRESHOLD ? CHART_POINT_RADIUS : 0;
       var ctx = canvas.getContext("2d");
       var chart = new Chart(ctx, {
         type: "line",
@@ -116,9 +116,9 @@ function renderTrends(data) {
             data: values,
             borderColor: METRICS[m].color,
             backgroundColor: METRICS[m].color,
-            borderWidth: 2,
+            borderWidth: CHART_BORDER_WIDTH,
             pointRadius: pointRadius,
-            tension: 0.25,
+            tension: CHART_LINE_TENSION,
             fill: false
           }]
         },
@@ -150,7 +150,7 @@ function renderTrends(data) {
               ticks: {
                 maxRotation: 0,
                 autoSkip: true,
-                maxTicksLimit: 6,
+                maxTicksLimit: CHART_MAX_TICKS_SHORT,
                 font: { size: CHART_Y_TICK_FONT }
               }
             },
