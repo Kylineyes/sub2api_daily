@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -21,10 +22,15 @@ const userAgent = "sub2api-daily-crawler/1.0"
 
 // Client 是 sub2api 管理端 HTTP 客户端。
 type Client struct {
-	baseURL string
-	http    *http.Client
-	token   string
-	sem     chan struct{} // 采集闸门：所有对外请求按此信号量排队（默认容量 1）
+	baseURL  string
+	http     *http.Client
+	sem      chan struct{} // 采集闸门：所有对外请求按此信号量排队
+
+	tokenMu  sync.RWMutex
+	token    string
+	account  string
+	password string
+	reauthMu sync.Mutex
 }
 
 // New 依据配置创建客户端，支持可选 HTTP 代理。
@@ -44,9 +50,11 @@ func New(cfg *config.Config) (*Client, error) {
 		conc = 1
 	}
 	return &Client{
-		baseURL: cfg.BaseURL,
-		http:    &http.Client{Timeout: time.Duration(cfg.HTTPTimeoutSeconds) * time.Second, Transport: transport},
-		sem:     make(chan struct{}, conc),
+		baseURL:  cfg.BaseURL,
+		http:     &http.Client{Timeout: time.Duration(cfg.HTTPTimeoutSeconds) * time.Second, Transport: transport},
+		sem:      make(chan struct{}, conc),
+		account:  cfg.Account,
+		password: cfg.Password,
 	}, nil
 }
 
@@ -64,6 +72,29 @@ func isSuccessCode(raw json.RawMessage) bool {
 	return s == "0" || s == `"0"` || strings.EqualFold(s, `"success"`)
 }
 
+// getToken 并发安全地读取当前 access_token。
+func (c *Client) getToken() string {
+	c.tokenMu.RLock()
+	defer c.tokenMu.RUnlock()
+	return c.token
+}
+
+// setToken 并发安全地设置 access_token。
+func (c *Client) setToken(t string) {
+	c.tokenMu.Lock()
+	c.token = t
+	c.tokenMu.Unlock()
+}
+
+// isTokenExpired 判断错误是否为 access_token 过期/未授权。
+func isTokenExpired(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := strings.ToUpper(err.Error())
+	return strings.Contains(s, "TOKEN_EXPIRED") || strings.Contains(s, "HTTP 401")
+}
+
 // truncate 截断字符串，用于记录错误响应片段。
 func truncate(s string, max int) string {
 	if len(s) <= max {
@@ -72,9 +103,34 @@ func truncate(s string, max int) string {
 	return s[:max]
 }
 
-// do 发起请求并解析统一响应信封，返回 data 原始 JSON。
+// loginPath 是登录接口路径（重新登录时避免递归）。
+const loginPath = "/api/v1/auth/login"
+
+// do 发起请求；若因 access_token 过期(401/TOKEN_EXPIRED)失败，则自动重新登录并重试一次。
 func (c *Client) do(method, path string, query url.Values, body any) (json.RawMessage, error) {
-	// 采集闸门：每条对外请求先排队（默认全局容量 1，即串行）。
+	tok := c.getToken()
+	data, err := c.doOnce(method, path, query, body)
+	if err == nil || path == loginPath || !isTokenExpired(err) {
+		return data, err
+	}
+	// access_token 过期：加锁后若仍是我们用的旧 token，则重新登录（只登一次）。
+	c.reauthMu.Lock()
+	if c.getToken() == tok {
+		if lerr := c.Login(c.account, c.password); lerr != nil {
+			log.Printf("access_token 过期，自动重新登录失败: %v", lerr)
+		} else {
+			log.Printf("access_token 已过期，已自动重新登录")
+		}
+	}
+	c.reauthMu.Unlock()
+	if c.getToken() != tok {
+		return c.doOnce(method, path, query, body)
+	}
+	return data, err
+}
+
+// doOnce 执行一次实际请求（含采集闸门与响应解析）。
+func (c *Client) doOnce(method, path string, query url.Values, body any) (json.RawMessage, error) {
 	c.sem <- struct{}{}
 	defer func() { <-c.sem }()
 
@@ -99,8 +155,8 @@ func (c *Client) do(method, path string, query url.Values, body any) (json.RawMe
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if c.token != "" {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if tok := c.getToken(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
@@ -144,7 +200,7 @@ func (c *Client) Login(account, password string) error {
 	if result.AccessToken == "" {
 		return fmt.Errorf("登录失败：未返回 access_token（账号可能非邮箱或站点开启两步验证）")
 	}
-	c.token = result.AccessToken
+	c.setToken(result.AccessToken)
 	return nil
 }
 
